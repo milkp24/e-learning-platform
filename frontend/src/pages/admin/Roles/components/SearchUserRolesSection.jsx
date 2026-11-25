@@ -16,7 +16,7 @@ function SearchUserRolesSection({
           type="text"
           value={targetUserId}
           onChange={(e) => onTargetUserIdChange(e.target.value)}
-          placeholder="ระบุรหัสผู้ใช้ (User ID เช่น 123e4567-e89b-12d3-a456-426614174000)"
+          placeholder="ระบุอีเมลของผู้ใช้ เช่น student@example.com"
           className="w-full rounded-xl border border-[#E5E9E7] bg-white px-3.5 py-2.5 font-mono text-xs sm:text-sm text-[#26332F] placeholder-[#6B7773]/70 focus:border-[#ABD1C6] focus:outline-none transition shadow-2xs"
         />
       </div>

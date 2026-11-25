@@ -210,8 +210,15 @@ function UserDetailModal({ isOpen, onClose, user, onOpenEdit, canEditUser }) {
           <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 space-y-2 text-[11px] text-[#6B7773]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                รหัสประจำตัวผู้ใช้ (UUID):{" "}
-                <strong className="font-mono text-[#26332F]">{user.user_id}</strong>
+                รหัสอ้างอิง:{" "}
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(String(user.user_id))}
+                  title="คลิกเพื่อคัดลอกรหัสเต็ม"
+                  className="font-mono font-bold text-[#26332F] hover:underline cursor-pointer"
+                >
+                  #{String(user.user_id).slice(0, 8).toUpperCase()}
+                </button>
               </span>
               <span>
                 ชื่อ-สกุลเต็มทางการ: <strong className="text-[#26332F] font-semibold">{fullName}</strong>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import useAuthStore from "../../../store/useAuthStore";
 import ProfileHeader from "./components/ProfileHeader";
 import ProfileStatusAlert from "./components/ProfileStatusAlert";
@@ -21,6 +21,16 @@ function Profile() {
 
   const [displayName, setDisplayName] = useState("");
   const [profileImage, setProfileImage] = useState("");
+  // UAT-024: ข้อมูลจากการลงทะเบียนที่ผู้ใช้แก้ไขเองได้ (ยกเว้นอีเมลเข้าสู่ระบบและบทบาท)
+  const [regInfo, setRegInfo] = useState({
+    title: "",
+    first_name: "",
+    last_name: "",
+    occupation: "",
+    institution_name: "",
+    institution_email: "",
+  });
+  const loadedUserIdRef = useRef(null);
   const [statusMessage, setStatusMessage] = useState({ type: "", text: "" });
 
   // ดึงข้อมูลล่าสุดจาก API ทุกครั้งที่เข้าหน้านี้
@@ -28,13 +38,32 @@ function Profile() {
     fetchCurrentUser();
   }, [fetchCurrentUser]);
 
-  // โหลดข้อมูลเดิมของผู้ใช้มาใส่ในช่อง input เมื่อเปิดหน้า
+  // โหลดข้อมูลเดิมมาใส่ในช่อง input ครั้งเดียวต่อผู้ใช้
+  // (ไม่เขียนทับทุกครั้งที่ user ถูกดึงใหม่ เช่น ตอนสลับหน้าต่าง ไม่งั้นค่าที่กำลังพิมพ์จะเด้งกลับ)
+  const fillFormFromUser = (u) => {
+    const p = u?.profile || {};
+    setDisplayName(p.display_name || u?.display_name || "");
+    setProfileImage(p.profile_image || "");
+    setRegInfo({
+      title: p.title || "",
+      first_name: p.first_name || "",
+      last_name: p.last_name || "",
+      occupation: p.occupation || "",
+      institution_name: p.institution_name || "",
+      institution_email: p.institution_email || "",
+    });
+  };
+
   useEffect(() => {
-    if (user?.profile) {
-      setDisplayName(user.profile.display_name || "");
-      setProfileImage(user.profile.profile_image || "");
+    if (user?.profile && loadedUserIdRef.current !== user.user_id) {
+      loadedUserIdRef.current = user.user_id;
+      fillFormFromUser(user);
     }
   }, [user]);
+
+  const handleRegInfoChange = (field, value) => {
+    setRegInfo((prev) => ({ ...prev, [field]: value }));
+  };
 
   // จัดการการส่งฟอร์มแก้ไขโปรไฟล์
   const handleSubmit = async (e) => {
@@ -55,15 +84,32 @@ function Profile() {
       return;
     }
 
+    const trimmed = Object.fromEntries(
+      Object.entries(regInfo).map(([k, v]) => [k, (v || "").trim()])
+    );
+    if (!trimmed.title || !trimmed.first_name || !trimmed.last_name || !trimmed.occupation) {
+      setStatusMessage({ type: "error", text: "กรุณากรอกคำนำหน้า ชื่อจริง นามสกุล และอาชีพให้ครบ" });
+      return;
+    }
+    if (
+      ["นักเรียน", "นักศึกษา", "อาจารย์"].includes(trimmed.occupation) &&
+      (!trimmed.institution_name || !trimmed.institution_email)
+    ) {
+      setStatusMessage({ type: "error", text: "กรุณากรอกชื่อสถาบันและอีเมลสถาบัน" });
+      return;
+    }
+
     // ส่งข้อมูลไปอัปเดตที่ Backend
     const result = await updateProfile({
       display_name: displayName.trim(),
       profile_image: profileImage.trim() || null,
+      ...trimmed,
     });
 
     if (result.success) {
       notify.success("อัปเดตข้อมูลโปรไฟล์เรียบร้อยแล้ว");
-      fetchCurrentUser(); // ดึงข้อมูลล่าสุดมาทบทวนอีกครั้ง
+      const fresh = useAuthStore.getState().user;
+      if (fresh) fillFormFromUser(fresh); // แสดงค่าที่บันทึกจริงจากระบบ
     } else {
       setStatusMessage({ type: "error", text: result.error });
     }
@@ -87,6 +133,8 @@ function Profile() {
         onDisplayNameChange={setDisplayName}
         profileImage={profileImage}
         onProfileImageChange={setProfileImage}
+        regInfo={regInfo}
+        onRegInfoChange={handleRegInfoChange}
         onSubmit={handleSubmit}
         isLoading={isLoading}
       />

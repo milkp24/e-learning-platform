@@ -65,7 +65,7 @@ class AnalyticsService:
             recent_activities.append({
                 "id": str(log.log_id),
                 "title": f"{log.action} - {log.entity_type or 'system'}",
-                "description": f"Target ID: {log.entity_id or 'N/A'} โดย {user_actor}",
+                "description": f"เป้าหมาย: {_describe_audit_target(log)} โดย {user_actor}",
                 "timestamp": log.created_at.strftime("%d/%m/%Y %H:%M:%S") if log.created_at else "",
                 "action": log.action,
                 "operator": user_actor
@@ -217,3 +217,26 @@ class AnalyticsService:
         except ReportsServiceError as e:
             raise AnalyticsServiceError(e.message, 400, "Validation Error")
         return ReportsService.usage_overview(dr)
+
+
+def _describe_audit_target(log) -> str:
+    """แปลง entity_id (UUID) ของ Audit Log เป็นชื่อที่คนอ่านเข้าใจ เช่น อีเมลผู้ใช้หรือชื่อคอร์ส"""
+    import uuid as _uuid
+    from app.extensions import db as _db
+    from app.models.user import User as _User
+    from app.models.classroom import Classroom as _Classroom
+
+    if not log.entity_id:
+        return "-"
+    try:
+        key = _uuid.UUID(str(log.entity_id))
+    except (ValueError, TypeError):
+        return str(log.entity_id)
+    entity = (log.entity_type or "").lower()
+    if entity in ("user", "users", "account"):
+        u = _db.session.get(_User, key)
+        return u.email if u else "ผู้ใช้ที่ถูกลบแล้ว"
+    if entity in ("classroom", "course", "classrooms", "courses"):
+        c = _db.session.get(_Classroom, key)
+        return f"คอร์ส {c.title}" if c else "คอร์สที่ถูกลบแล้ว"
+    return f"{log.entity_type or 'รายการ'} #{str(log.entity_id)[:8]}"

@@ -15,6 +15,7 @@ import {
   LuUserCheck,
 } from "react-icons/lu";
 import roleService from "../../../services/roleService";
+import adminService from "../../../services/adminService";
 import useAuthStore from "../../../store/useAuthStore";
 import usePermissionStore from "../../../features/permissions/store/usePermissionStore";
 import PermissionMatrix from "../../../features/permissions/components/PermissionMatrix/PermissionMatrix";
@@ -88,6 +89,7 @@ function Roles() {
   // State สำหรับการค้นหาและจัดการสิทธิ์ผู้ใช้ (Tab 2)
   const [targetUserId, setTargetUserId] = useState("");
   const [activeSearchedUserId, setActiveSearchedUserId] = useState("");
+  const [activeSearchedUserLabel, setActiveSearchedUserLabel] = useState("");
   const [userRoles, setUserRoles] = useState(null);
   const [searchingUser, setSearchingUser] = useState(false);
 
@@ -210,22 +212,37 @@ function Roles() {
   // Tab 2: User Role search & assign handlers (preserved)
   const handleSearchUserRoles = async (e) => {
     if (e) e.preventDefault();
-    const cleanId = targetUserId.trim();
-    if (!cleanId) {
-      showNotice("error", "กรุณาระบุรหัสผู้ใช้ที่ต้องการตรวจสอบ");
+    const query = targetUserId.trim();
+    if (!query) {
+      showNotice("error", "กรุณาระบุอีเมลของผู้ใช้ที่ต้องการตรวจสอบ");
       return;
     }
 
     setSearchingUser(true);
     setUserRoles(null);
     try {
+      // ค้นหาด้วยอีเมล (แอดมินไม่ต้องจำรหัส UUID) — ยังรองรับการวางรหัสเต็มแบบเดิม
+      let cleanId = query;
+      let label = query;
+      if (query.includes("@")) {
+        const res = await adminService.getUsers({ search: query, per_page: 20 });
+        const list = res.users || res.items || res.data || [];
+        const found = list.find((u) => (u.email || "").toLowerCase() === query.toLowerCase());
+        if (!found) {
+          showNotice("error", `ไม่พบผู้ใช้ที่ใช้อีเมล ${query}`);
+          return;
+        }
+        cleanId = String(found.user_id || found.id);
+        label = `${found.display_name || found.profile?.display_name || ""} (${found.email})`.trim();
+      }
       const data = await roleService.getUserRoles(cleanId);
       setUserRoles(data.roles || []);
       setActiveSearchedUserId(cleanId);
+      setActiveSearchedUserLabel(label);
     } catch (err) {
       const msg =
         err.response?.data?.message ||
-        "ไม่พบข้อมูลผู้ใช้ หรือ User ID ไม่ถูกต้อง";
+        "ไม่พบข้อมูลผู้ใช้ กรุณาตรวจสอบอีเมลอีกครั้ง";
       showNotice("error", msg);
     } finally {
       setSearchingUser(false);
@@ -566,7 +583,7 @@ function Roles() {
                 ค้นหาและจัดการสิทธิ์ผู้ใช้งาน
               </h2>
               <p className="text-xs text-[#6B7773] mt-0.5">
-                ระบุรหัสผู้ใช้เพื่อตรวจสอบและกำหนดสิทธิ์รายบุคคลผ่าน API ฐานข้อมูล
+                ค้นหาผู้ใช้ด้วยอีเมลเพื่อตรวจสอบและกำหนดสิทธิ์รายบุคคล
               </p>
             </div>
 
@@ -579,6 +596,7 @@ function Roles() {
 
             <UserRolesManagerSection
               activeSearchedUserId={activeSearchedUserId}
+              activeSearchedUserLabel={activeSearchedUserLabel}
               userRoles={userRoles}
               allRoles={allRoles}
               onRemoveRole={handleRemoveRole}

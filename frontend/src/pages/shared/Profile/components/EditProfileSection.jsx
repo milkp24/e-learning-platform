@@ -19,9 +19,24 @@ import { notify } from "../../../../store/useToastStore";
  *    เก็บแค่ที่อยู่ไฟล์ (ไม่เก็บ Base64) รูปจะไปแสดงที่ปุ่มโปรไฟล์มุมขวาบนทุกหน้า
  *
  * หมายเหตุความโปร่งใสทางสถาปัตยกรรม:
- * - ข้อมูลจากการลงทะเบียน (first_name, last_name, occupation, institution_name, institution_email)
- *   แสดงเป็นข้อมูลยืนยันตัวตนทางการ ไม่ส่งไปยัง PUT API ตามข้อกำหนด
+ * - UAT-024: ข้อมูลจากการลงทะเบียน (title, first_name, last_name, occupation, institution_name,
+ *   institution_email) แก้ไขได้และส่งไปยัง PUT API ส่วนอีเมลเข้าสู่ระบบและบทบาทเป็นแบบอ่านอย่างเดียว
  */
+const TITLE_OPTIONS = ["นาย", "นาง", "นางสาว", "อื่น ๆ"];
+const OCCUPATION_OPTIONS = [
+  "นักเรียน",
+  "นักศึกษา",
+  "อาจารย์",
+  "พนักงานบริษัท",
+  "ธุรกิจส่วนตัว",
+  "ข้าราชการ",
+  "อื่น ๆ",
+];
+const INSTITUTION_OCCUPATIONS = ["นักเรียน", "นักศึกษา", "อาจารย์"];
+const labelClass = "block text-xs font-bold text-[#26332F] mb-1.5";
+const inputClass =
+  "w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#ABD1C6] focus:ring-2 focus:ring-[#ABD1C6]/30";
+
 function EditProfileSection({
   user,
   displayName,
@@ -30,7 +45,10 @@ function EditProfileSection({
   onProfileImageChange,
   onSubmit,
   isLoading,
+  regInfo = {},
+  onRegInfoChange = () => {},
 }) {
+  const needsInstitution = INSTITUTION_OCCUPATIONS.includes(regInfo.occupation);
   const [imageMode, setImageMode] = useState("file"); // 'file' | 'url'
   const [selectedFileMeta, setSelectedFileMeta] = useState(null);
   const [fileError, setFileError] = useState("");
@@ -100,12 +118,6 @@ function EditProfileSection({
       fileInputRef.current.value = "";
     }
   };
-
-  const profile = user?.profile || {};
-  const registeredName =
-    profile.first_name || profile.last_name
-      ? `${profile.title ? profile.title + " " : ""}${profile.first_name || ""} ${profile.last_name || ""}`.trim()
-      : "-";
 
   return (
     <div className="rounded-3xl border border-[#E5E9E7] bg-white p-6 sm:p-7 shadow-xs space-y-6">
@@ -296,33 +308,127 @@ function EditProfileSection({
         </div>
 
         {/* ==================================================== */}
-        {/* 3. ข้อมูลจากการลงทะเบียน (Read-only Verification Data) */}
+        {/* 3. ข้อมูลจากการลงทะเบียน (UAT-024: แก้ไขได้ ยกเว้นอีเมลเข้าสู่ระบบและบทบาท) */}
         {/* ==================================================== */}
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-[#FAFAFA] p-4 space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#6B7773]">
+        <div className="rounded-2xl border border-gray-200 bg-[#FAFAFA] p-4 space-y-4">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#26332F]">
             <LuInfo className="h-3.5 w-3.5 text-[#004643]" />
-            <span>ข้อมูลจากการลงทะเบียน (ไม่สามารถแก้ไขได้ในรอบนี้)</span>
+            <span>ข้อมูลจากการลงทะเบียน</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#26332F]">
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <span className="text-[#6B7773]">ชื่อ-สกุลทางการ: </span>
-              <strong className="font-semibold">{registeredName}</strong>
+              <label htmlFor="profile-title" className={labelClass}>
+                คำนำหน้าชื่อ <span className="text-rose-500">*</span>
+              </label>
+              <select
+                id="profile-title"
+                value={regInfo.title}
+                onChange={(e) => onRegInfoChange("title", e.target.value)}
+                required
+                className={inputClass}
+              >
+                <option value="">เลือกคำนำหน้า</option>
+                {TITLE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
             </div>
             <div>
-              <span className="text-[#6B7773]">อีเมลบัญชี: </span>
-              <strong className="font-semibold">{user?.email || "-"}</strong>
+              <label htmlFor="profile-first-name" className={labelClass}>
+                ชื่อจริง <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="profile-first-name"
+                type="text"
+                value={regInfo.first_name}
+                onChange={(e) => onRegInfoChange("first_name", e.target.value)}
+                maxLength={100}
+                required
+                className={inputClass}
+              />
             </div>
             <div>
-              <span className="text-[#6B7773]">อาชีพ: </span>
-              <strong className="font-semibold">{profile.occupation || "-"}</strong>
+              <label htmlFor="profile-last-name" className={labelClass}>
+                นามสกุล <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="profile-last-name"
+                type="text"
+                value={regInfo.last_name}
+                onChange={(e) => onRegInfoChange("last_name", e.target.value)}
+                maxLength={100}
+                required
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={labelClass}>
+              อีเมลสำหรับเข้าสู่ระบบ{" "}
+              <span className="ml-1 rounded bg-gray-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7773]">
+                อ่านอย่างเดียว
+              </span>
+            </label>
+            <input
+              type="email"
+              value={user?.email || ""}
+              readOnly
+              disabled
+              className={`${inputClass} bg-gray-100 text-gray-500 cursor-not-allowed`}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="profile-occupation" className={labelClass}>
+                อาชีพ <span className="text-rose-500">*</span>
+              </label>
+              <select
+                id="profile-occupation"
+                value={regInfo.occupation}
+                onChange={(e) => onRegInfoChange("occupation", e.target.value)}
+                required
+                className={inputClass}
+              >
+                <option value="">เลือกอาชีพ</option>
+                {OCCUPATION_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
             </div>
             <div>
-              <span className="text-[#6B7773]">สถาบัน/หน่วยงาน: </span>
-              <strong className="font-semibold">{profile.institution_name || "-"}</strong>
+              <label htmlFor="profile-institution" className={labelClass}>
+                สถาบัน / องค์กร {needsInstitution && <span className="text-rose-500">*</span>}
+              </label>
+              <input
+                id="profile-institution"
+                type="text"
+                value={regInfo.institution_name}
+                onChange={(e) => onRegInfoChange("institution_name", e.target.value)}
+                maxLength={255}
+                required={needsInstitution}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-institution-email" className={labelClass}>
+                อีเมลสถาบัน {needsInstitution && <span className="text-rose-500">*</span>}
+              </label>
+              <input
+                id="profile-institution-email"
+                type="email"
+                value={regInfo.institution_email}
+                onChange={(e) => onRegInfoChange("institution_email", e.target.value)}
+                maxLength={255}
+                required={needsInstitution}
+                className={inputClass}
+              />
             </div>
           </div>
           <p className="text-[10px] text-[#6B7773] pt-1 border-t border-gray-200/60">
-            * หากต้องการเปลี่ยนแปลงข้อมูลการลงทะเบียนทางการ กรุณาติดต่อผู้ดูแลระบบ
+            * อีเมลสำหรับเข้าสู่ระบบและบทบาทแก้ไขไม่ได้ หากต้องการเปลี่ยนกรุณาติดต่อผู้ดูแลระบบ
           </p>
         </div>
 

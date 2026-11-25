@@ -7,6 +7,7 @@ import { getRoleBadge } from "../utils/roleBadges";
  */
 function UserRolesManagerSection({
   activeSearchedUserId,
+  activeSearchedUserLabel,
   userRoles,
   allRoles,
   onRemoveRole,
@@ -23,8 +24,8 @@ function UserRolesManagerSection({
         <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B7773]">
           ผลการค้นหาสำหรับผู้ใช้:
         </span>
-        <div className="mt-1 font-mono text-xs sm:text-sm font-bold text-[#26332F] break-all">
-          {activeSearchedUserId}
+        <div className="mt-1 text-xs sm:text-sm font-bold text-[#26332F] break-all">
+          {activeSearchedUserLabel || activeSearchedUserId}
         </div>
       </div>
 

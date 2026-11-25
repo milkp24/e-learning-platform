@@ -15,7 +15,10 @@ from app.utils.admin_scope import (
     can_assign_roles,
     can_manage_account,
 )
-from app.utils.validators import validate_email, validate_display_name, validate_password
+from app.utils.validators import (
+    validate_email, validate_display_name, validate_password,
+    clean_optional_text, clean_required_text,
+)
 from app.services.media_service import MediaService, MediaServiceError
 
 
@@ -65,9 +68,83 @@ class UserService:
         "status", "password", "password_hash", "user_id",
     })
 
+    PROFILE_TITLE_OPTIONS = ("นาย", "นาง", "นางสาว", "อื่น ๆ")
+    PROFILE_OCCUPATION_OPTIONS = (
+        "นักเรียน", "นักศึกษา", "อาจารย์", "พนักงานบริษัท", "ธุรกิจส่วนตัว", "ข้าราชการ", "อื่น ๆ",
+    )
+    OCCUPATIONS_REQUIRING_INSTITUTION = ("นักเรียน", "นักศึกษา", "อาจารย์")
+
+    @classmethod
+    def _apply_registration_fields(cls, profile: UserProfile, data: dict) -> None:
+        """ตรวจและบันทึก คำนำหน้า ชื่อ นามสกุล อาชีพ สถาบัน และอีเมลสถาบัน (เฉพาะฟิลด์ที่ส่งมา)"""
+        keys = ("title", "first_name", "last_name", "occupation", "institution_name", "institution_email")
+        if not any(k in data for k in keys):
+            return
+
+        def fail(message):
+            raise UserServiceError(message, 400, "Validation Error")
+
+        title = profile.title
+        if "title" in data:
+            ok, title, msg = clean_required_text(data.get("title"), "คำนำหน้าชื่อ", 20)
+            if not ok:
+                fail(msg)
+            if title not in cls.PROFILE_TITLE_OPTIONS:
+                fail("คำนำหน้าชื่อไม่ถูกต้อง")
+
+        first_name = profile.first_name
+        if "first_name" in data:
+            ok, first_name, msg = clean_required_text(data.get("first_name"), "ชื่อจริง", 100)
+            if not ok:
+                fail(msg)
+
+        last_name = profile.last_name
+        if "last_name" in data:
+            ok, last_name, msg = clean_required_text(data.get("last_name"), "นามสกุล", 100)
+            if not ok:
+                fail(msg)
+
+        occupation = profile.occupation
+        if "occupation" in data:
+            ok, occupation, msg = clean_required_text(data.get("occupation"), "อาชีพ", 50)
+            if not ok:
+                fail(msg)
+            if occupation not in cls.PROFILE_OCCUPATION_OPTIONS:
+                fail("อาชีพไม่ถูกต้อง")
+
+        institution_name = profile.institution_name
+        if "institution_name" in data:
+            ok, institution_name, msg = clean_optional_text(data.get("institution_name"), "ชื่อสถาบัน", 255)
+            if not ok:
+                fail(msg)
+
+        institution_email = profile.institution_email
+        if "institution_email" in data:
+            ok, institution_email, msg = clean_optional_text(data.get("institution_email"), "อีเมลสถาบัน", 255)
+            if not ok:
+                fail(msg)
+            if institution_email:
+                valid, err = validate_email(institution_email)
+                if not valid:
+                    fail(f"อีเมลสถาบัน: {err}")
+                institution_email = institution_email.lower()
+
+        if occupation in cls.OCCUPATIONS_REQUIRING_INSTITUTION:
+            if not institution_name:
+                fail("ชื่อสถาบันต้องไม่เป็นค่าว่างสำหรับนักเรียน นักศึกษา หรืออาจารย์")
+            if not institution_email:
+                fail("กรุณากรอกอีเมลสถาบันสำหรับนักเรียน นักศึกษา หรืออาจารย์")
+
+        profile.title = title
+        profile.first_name = first_name
+        profile.last_name = last_name
+        profile.occupation = occupation
+        profile.institution_name = institution_name
+        profile.institution_email = institution_email
+
     @classmethod
     def update_my_profile(cls, current_user: User | None, data: dict) -> dict:
-        """Update profile information (display_name, profile_image) for authenticated user."""
+        """Update own profile: display_name, profile_image and registration fields (not email/role)."""
         if not current_user:
             raise UserServiceError("User not found.", 404, "Not Found")
 
@@ -99,6 +176,10 @@ class UserService:
             current_user.profile.profile_image = _clean_profile_image(
                 data.get("profile_image"), current_user.profile.profile_image
             )
+
+        # UAT-024: ผู้ใช้แก้ข้อมูลจากการลงทะเบียนของตนเองได้ (ยกเว้นอีเมลเข้าสู่ระบบและบทบาท)
+        # ใช้เงื่อนไขเดียวกับตอนสมัครสมาชิก
+        cls._apply_registration_fields(current_user.profile, data)
 
         try:
             db.session.commit()

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReportsHeader from "./components/ReportsHeader";
 import ReportsMetricsSection from "./components/ReportsMetricsSection";
 import PopularCoursesSection from "./components/PopularCoursesSection";
@@ -10,13 +10,14 @@ import {
   DateRangeFilter,
   describeRange,
   rangeToParams,
+  exportElementToPdf,
 } from "../../../features/reports";
 
 /**
  * Reports Page (ข้อ 31, 32): รายงานและสถิติจากข้อมูลจริง
  * - เลือกช่วงวันที่ได้ (วันนี้ / 7 วัน / 30 วัน / กำหนดเอง) ทุกตัวเลขและกราฟเปลี่ยนตามช่วง
  * - API: GET /api/v1/admin/reports/summary และ /api/v1/admin/reports/export (CSV)
- * - PDF: พิมพ์หน้านี้ด้วยเบราว์เซอร์ (ซ่อนเมนูและปุ่มตอนพิมพ์) แล้วเลือก "บันทึกเป็น PDF"
+ * - PDF: สร้างไฟล์ด้วย jsPDF + html2canvas-pro แล้วดาวน์โหลดทันที (features/reports/exportPdf.js)
  */
 function Reports() {
   const [range, setRange] = useState(DEFAULT_RANGE);
@@ -24,6 +25,8 @@ function Reports() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const reportRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -60,9 +63,18 @@ function Reports() {
     }
   };
 
-  const handleExportPdf = () => {
-    notify.show("info", 'เลือกปลายทาง "บันทึกเป็น PDF" ในหน้าต่างพิมพ์');
-    setTimeout(() => window.print(), 300);
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const filename = `elearning-report_${report?.start || "report"}_${report?.end || ""}.pdf`.replace("_.pdf", ".pdf");
+      await exportElementToPdf(reportRef.current, filename);
+      notify.show("success", `ดาวน์โหลด ${filename} แล้ว`);
+    } catch (err) {
+      console.error("Export PDF failed:", err);
+      notify.show("error", "ส่งออก PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const generatedAt = report?.generatedAt
@@ -70,11 +82,12 @@ function Reports() {
     : "";
 
   return (
-    <div className="space-y-6 report-print">
+    <div ref={reportRef} className="space-y-6 report-print bg-[#F7F8F7]">
       <ReportsHeader
         onExportCsv={handleExportCsv}
         onExportPdf={handleExportPdf}
         isExporting={isExporting}
+        isExportingPdf={isExportingPdf}
         disabled={isLoading || !report}
       />
 

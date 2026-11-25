@@ -742,6 +742,11 @@ class ClassroomService:
             raise ClassroomServiceError("Classroom not found.", 404, "Not Found")
 
         members = [m.to_dict() for m in classroom.members]
+        # แสดงอีเมลแทนรหัส UUID เฉพาะผู้ที่จัดการคอร์สได้ (เจ้าของคอร์ส / ผู้ดูแลระบบ)
+        if cls.can_manage_classroom(classroom, current_user):
+            emails = {str(m.user_id): (m.user.email if m.user else None) for m in classroom.members}
+            for item in members:
+                item["email"] = emails.get(item["user_id"])
         return {
             "classroom_id": str(classroom.classroom_id),
             "member_count": len(members),
@@ -815,15 +820,21 @@ class ClassroomService:
         if not cls.can_manage_classroom(classroom, caller):
             raise ClassroomServiceError("Access denied: you are not the instructor owner of this classroom.", 403, "Forbidden")
 
-        if not data or not data.get("user_id"):
-            raise ClassroomServiceError("user_id is required.", 400, "Bad Request")
+        if not data or not (data.get("user_id") or data.get("email")):
+            raise ClassroomServiceError("กรุณาระบุอีเมลของผู้เรียน", 400, "Bad Request")
 
-        try:
-            target_user_uuid = uuid.UUID(str(data.get("user_id")))
-        except (ValueError, TypeError):
-            raise ClassroomServiceError("Invalid target user_id format.", 400, "Bad Request")
-
-        target_user = db.session.get(User, target_user_uuid)
+        # รองรับการเพิ่มด้วยอีเมล (ผู้ใช้ทั่วไปไม่ต้องรู้รหัส UUID) และยังรับ user_id แบบเดิม
+        if data.get("email"):
+            email = str(data.get("email")).strip().lower()
+            target_user = User.query.filter(db.func.lower(User.email) == email).first()
+            if not target_user:
+                raise ClassroomServiceError(f"ไม่พบผู้ใช้ที่ใช้อีเมล {email}", 404, "Not Found")
+        else:
+            try:
+                target_user_uuid = uuid.UUID(str(data.get("user_id")))
+            except (ValueError, TypeError):
+                raise ClassroomServiceError("Invalid target user_id format.", 400, "Bad Request")
+            target_user = db.session.get(User, target_user_uuid)
         if not target_user:
             raise ClassroomServiceError("Target user not found.", 404, "Not Found")
 

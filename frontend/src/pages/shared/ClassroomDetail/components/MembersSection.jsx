@@ -20,7 +20,7 @@ function MembersSection({
             type="button"
             className="rounded-xl bg-[#ABD1C6] px-4 py-2 text-xs font-bold text-[#20302C] hover:bg-[#9CC5B9] cursor-pointer"
           >
-            + เพิ่มสมาชิกด้วย User ID
+            + เพิ่มสมาชิกด้วยอีเมล
           </button>
         )}
       </div>
@@ -37,7 +37,7 @@ function MembersSection({
             <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase">
               <tr>
                 <th className="px-6 py-3 text-left">ชื่อสมาชิก</th>
-                <th className="px-6 py-3 text-left">User ID</th>
+                {isOwnerOrAdmin && <th className="px-6 py-3 text-left">อีเมล</th>}
                 <th className="px-6 py-3 text-left">วันที่เข้าร่วม</th>
                 {isOwnerOrAdmin && <th className="px-6 py-3 text-right">จัดการ</th>}
               </tr>
@@ -48,9 +48,9 @@ function MembersSection({
                   <td className="px-6 py-3 font-semibold text-gray-900">
                     {m.display_name || "ไม่ระบุชื่อ"}
                   </td>
-                  <td className="px-6 py-3 font-mono text-xs text-gray-500">
-                    {m.user_id}
-                  </td>
+                  {isOwnerOrAdmin && (
+                    <td className="px-6 py-3 text-xs text-gray-500">{m.email || "-"}</td>
+                  )}
                   <td className="px-6 py-3 text-xs text-gray-500">
                     {m.joined_at ? new Date(m.joined_at).toLocaleDateString("th-TH") : "-"}
                   </td>

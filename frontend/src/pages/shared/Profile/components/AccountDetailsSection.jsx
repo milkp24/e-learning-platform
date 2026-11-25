@@ -190,7 +190,6 @@ function AccountDetailsSection({ user, displayName }) {
 
       {/* 3. รายละเอียดระบบทางเทคนิค */}
       <div className="border-t border-gray-100 pt-4 flex flex-wrap items-center justify-between text-[11px] text-[#6B7773] gap-2">
-        <span className="font-mono">รหัสผู้ใช้: {user?.user_id || "-"}</span>
         <span>
           ชื่อ-สกุลเต็มทางการ: <strong className="text-[#26332F] font-semibold">{fullName}</strong>
         </span>

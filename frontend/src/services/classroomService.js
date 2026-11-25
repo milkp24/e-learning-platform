@@ -76,10 +76,11 @@ export const classroomService = {
   },
 
   // เพิ่มสมาชิกเข้าคอร์สเรียนโดยตรง (POST /api/v1/classrooms/:id/members)
-  async addMember(classroomId, userId) {
-    const response = await api.post(`/classrooms/${classroomId}/members`, {
-      user_id: userId,
-    });
+  async addMember(classroomId, emailOrUserId) {
+    // ส่งเป็นอีเมลถ้ามี @ (ผู้ใช้ไม่ต้องรู้รหัส UUID) ไม่เช่นนั้นส่งเป็น user_id แบบเดิม
+    const value = String(emailOrUserId || "").trim();
+    const body = value.includes("@") ? { email: value } : { user_id: value };
+    const response = await api.post(`/classrooms/${classroomId}/members`, body);
     return response.data;
   },
 

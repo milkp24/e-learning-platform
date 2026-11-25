@@ -1,6 +1,6 @@
 /**
  * AddMemberModal Component
- * Dialog modal for adding a new member by User UUID.
+ * Dialog modal for adding a new member by email (ไม่ต้องใช้รหัส UUID).
  */
 function AddMemberModal({
   isOpen,
@@ -18,18 +18,18 @@ function AddMemberModal({
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              User ID ของผู้ใช้ (UUID) *
+              อีเมลของผู้เรียน *
             </label>
             <input
-              type="text"
+              type="email"
               value={targetUserId}
               onChange={(e) => onTargetUserIdChange(e.target.value)}
-              placeholder="เช่น c83a992a-..."
+              placeholder="เช่น student@example.com"
               required
-              className="w-full rounded-xl border border-gray-300 p-2 text-sm outline-none font-mono focus:border-[#ABD1C6]"
+              className="w-full rounded-xl border border-gray-300 p-2 text-sm outline-none focus:border-[#ABD1C6]"
             />
             <p className="text-[11px] text-gray-400 mt-1">
-              สามารถดู User ID ได้จากหน้าโปรไฟล์ของผู้ใช้นั้น
+              ใช้อีเมลที่ผู้เรียนใช้เข้าสู่ระบบ
             </p>
           </div>
           <div className="flex justify-end gap-2 pt-2">

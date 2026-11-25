@@ -310,8 +310,8 @@ export default function Staff() {
                           </div>
                           <div>
                             <span className="block">{staff.name}</span>
-                            <span className="text-[10px] font-mono text-[#6B7773]">
-                              {staff.id}
+                            <span className="text-[10px] text-[#6B7773]">
+                              {staff.email || "-"}
                             </span>
                           </div>
                         </div>
