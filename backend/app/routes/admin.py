@@ -163,6 +163,21 @@ def get_staff_list():
         return jsonify({"error": e.error, "message": e.message}), e.status_code
 
 
+@admin_bp.route("/admin/staff/<user_id>/permissions", methods=["PUT"])
+@roles_required("super_admin")
+def update_staff_permissions(user_id):
+    """ข้อ 11: บันทึกสิทธิ์เฉพาะบุคคลของเจ้าหน้าที่ (Super Admin Only)"""
+    caller = get_current_user()
+    data = request.get_json(silent=True)
+    try:
+        res = UserService.update_staff_permission_overrides(
+            user_id, caller, data, remote_addr=request.remote_addr
+        )
+        return jsonify(res), 200
+    except UserServiceError as e:
+        return jsonify({"error": e.error, "message": e.message}), e.status_code
+
+
 # =====================================================================
 # 3. System Settings & Dynamic Timeouts (Delegated to SettingsService)
 # =====================================================================

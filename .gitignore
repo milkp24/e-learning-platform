@@ -17,3 +17,4 @@ dist/
 *.bak
 *.zip
 uploads/
+_to_delete/

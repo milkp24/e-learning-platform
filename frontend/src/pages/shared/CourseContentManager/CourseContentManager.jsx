@@ -20,6 +20,7 @@ import UnsavedChangesDialog from "./components/UnsavedChangesDialog";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { getStatusActions } from "../../../features/courses/utils/courseStatus";
 import { notify } from "../../../store/useToastStore";
+import CourseManageTabs from "../../../features/courses/components/CourseManageTabs";
 
 /**
  * CourseContentManager Page Component (หน้าจัดการเนื้อหาคอร์สเรียน)
@@ -885,6 +886,8 @@ function CourseContentManager() {
         onCourseStatusAction={handleCourseStatusAction}
         isPublishing={isCoursePublishing}
       />
+
+      {!isIoT101 && <CourseManageTabs classroomId={classroomId} active="lessons" />}
 
       {/* 2. พื้นที่การทำงานหลัก 2 คอลัมน์ (Desktop: ซ้าย-ขวา, Mobile: สลับแท็บ) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

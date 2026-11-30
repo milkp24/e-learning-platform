@@ -7,12 +7,64 @@ import api from "./api";
 
 export const classroomService = {
   // ====================================================
+  // 0. Phase 2: สิทธิ์คอร์สตามโรงเรียน / ระดับชั้น / รายบุคคล
+  // ====================================================
+
+  // รายชื่อโรงเรียนและระดับชั้นสำหรับฟอร์ม (GET /api/v1/classrooms/school-access/options)
+  async getSchoolAccessOptions() {
+    const response = await api.get("/classrooms/school-access/options");
+    return response.data;
+  },
+
+  // สิทธิ์โรงเรียนที่บันทึกไว้ของคอร์ส (GET /api/v1/classrooms/:id/school-access)
+  async getSchoolAccess(classroomId) {
+    const response = await api.get(`/classrooms/${classroomId}/school-access`);
+    return response.data;
+  },
+
+  // บันทึกสิทธิ์โรงเรียน { mode, all_grades, schools: [{ school_id, grades }] }
+  async updateSchoolAccess(classroomId, data) {
+    const response = await api.put(`/classrooms/${classroomId}/school-access`, data);
+    return response.data;
+  },
+
+  // ผู้เรียนของคอร์ส แยกตามที่มาของสิทธิ์ (GET /api/v1/classrooms/:id/learners)
+  async getLearners(classroomId) {
+    const response = await api.get(`/classrooms/${classroomId}/learners`);
+    return response.data;
+  },
+
+  // ค้นผู้ใช้เพื่อเพิ่มรายคน (GET /api/v1/classrooms/:id/learners/search?search=)
+  async searchLearnerCandidates(classroomId, search) {
+    const response = await api.get(`/classrooms/${classroomId}/learners/search`, { params: { search } });
+    return response.data;
+  },
+
+  // เพิ่มรายคน / ยกเว้น { user_id, type: "include" | "exclude", course_role }
+  async setLearnerOverride(classroomId, data) {
+    const response = await api.post(`/classrooms/${classroomId}/overrides`, data);
+    return response.data;
+  },
+
+  // นำสิทธิ์รายบุคคลออก (คืนสิทธิ์ / เลิกเพิ่มรายคน)
+  async removeLearnerOverride(classroomId, userId) {
+    const response = await api.delete(`/classrooms/${classroomId}/overrides/${userId}`);
+    return response.data;
+  },
+
+  // ====================================================
   // 1. จัดการคอร์สเรียน (Courses / Classrooms)
   // ====================================================
 
   // ดึงรายการคอร์สเรียนทั้งหมด (GET /api/v1/classrooms)
   async getClassrooms() {
     const response = await api.get("/classrooms");
+    return response.data;
+  },
+
+  // ดึงรายการหมวดหมู่คอร์สทั้งหมด (GET /api/v1/classrooms/categories)
+  async getCategories() {
+    const response = await api.get("/classrooms/categories");
     return response.data;
   },
 

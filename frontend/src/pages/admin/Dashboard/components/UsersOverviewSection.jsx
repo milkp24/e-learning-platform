@@ -19,6 +19,9 @@ function UsersOverviewSection({ stats }) {
   const students = stats.studentsCount || 0;
   const instructors = stats.instructorsCount || 0;
   const admins = stats.adminsCount || 0;
+  // ข้อ 11: ตัวเลขแต่ละบทบาทนับตามบทบาทหลักคนละ 1 ครั้ง บัญชีที่ยังไม่มีบทบาทแยกไว้ ผลรวมจึงเท่ากับทั้งหมด
+  const noRole = stats.noRoleCount || 0;
+  const noRolePct = total > 0 ? ((noRole / total) * 100).toFixed(1) : "0.0";
 
   // Compute percentages based on total active users
   const studentPct = total > 0 ? ((students / total) * 100).toFixed(1) : "0.0";
@@ -53,6 +56,19 @@ function UsersOverviewSection({ stats }) {
       textClass: "text-[#004643]",
       bgLight: "bg-[#26332F]/10",
     },
+    ...(noRole > 0
+      ? [
+          {
+            role: "ยังไม่มีบทบาท",
+            count: noRole,
+            percentage: noRolePct,
+            color: "#CBD5E1",
+            barClass: "bg-slate-300",
+            textClass: "text-slate-600",
+            bgLight: "bg-slate-50",
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -115,7 +131,7 @@ function UsersOverviewSection({ stats }) {
               สัดส่วนผู้ใช้งานตามบทบาท
             </h3>
             <p className="text-xs text-[#6B7773] mt-0.5">
-              สัดส่วนการกระจายตัวของบัญชีผู้ใช้ตามสิทธิ์การเข้าถึงระบบ
+              นับตามบทบาทหลักของแต่ละบัญชี (บัญชีที่มีหลายบทบาทนับครั้งเดียวตามบทบาทสูงสุด)
             </p>
           </div>
           <span className="text-xs font-bold text-[#6B7773] bg-[#FAFAFA] border border-[#E5E9E7] px-2.5 py-1 rounded-lg">

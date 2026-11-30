@@ -36,7 +36,7 @@ function QuickActions({ onAddUser, onCreateCourse, onViewReports }) {
 
         {/* Primary: + Create Course */}
         <Link
-          to="/classrooms"
+          to="/classrooms/new"
           onClick={onCreateCourse}
           className="flex items-center justify-center gap-2 rounded-xl bg-[#ABD1C6] px-4 py-3 text-xs sm:text-sm font-bold text-[#26332F] shadow-2xs hover:bg-[#9bc3b7] active:scale-98 transition duration-150 cursor-pointer"
         >

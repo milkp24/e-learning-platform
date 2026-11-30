@@ -2,7 +2,7 @@ import uuid
 from sqlalchemy import func, or_
 from app.extensions import db
 from app.models.user import User, UserProfile
-from app.models.role import Role, Permission
+from app.models.role import Role, Permission, UserPermissionOverride
 from app.models.admin import AuditLog
 from app.models.classroom import ClassroomMember, Lesson
 from app.models.progress import LearningProgress, LessonProgress
@@ -1059,6 +1059,106 @@ class UserService:
             raise UserServiceError("Failed to delete user.", 500, "Internal Server Error")
 
     @classmethod
+    def update_staff_permission_overrides(
+        cls,
+        user_id_raw: str,
+        caller: User | None,
+        data: dict,
+        remote_addr: str | None = None
+    ) -> dict:
+        """ข้อ 11: บันทึกสิทธิ์เฉพาะบุคคลของเจ้าหน้าที่ (แทนที่ทั้งชุด)
+
+        body: {"overrides": {"courses.publish": true, "users.delete": false}}
+        - Super Admin เท่านั้น (Route ตรวจซ้ำอีกชั้น)
+        - แก้ของตัวเองไม่ได้ และบัญชี Super Admin ไม่ใช้สิทธิ์เฉพาะบุคคล (มีทุกสิทธิ์อยู่แล้ว)
+        - เก็บเฉพาะรายการที่ต่างจากสิทธิ์ของบทบาทจริง ๆ
+        """
+        if not caller:
+            raise UserServiceError("Caller not found.", 401, "Unauthorized")
+        if not caller.has_role("super_admin"):
+            raise UserServiceError("สิทธิ์เฉพาะบุคคลแก้ไขได้โดย Super Admin เท่านั้น", 403, "Forbidden")
+
+        try:
+            u_uuid = uuid.UUID(str(user_id_raw))
+        except (ValueError, TypeError):
+            raise UserServiceError("Invalid user ID format.", 400, "Bad Request")
+
+        target = db.session.get(User, u_uuid)
+        if not target:
+            raise UserServiceError("ไม่พบบัญชีเจ้าหน้าที่", 404, "Not Found")
+        if str(target.user_id) == str(caller.user_id):
+            raise UserServiceError("ไม่สามารถแก้สิทธิ์เฉพาะบุคคลของบัญชีตัวเองได้", 403, "Forbidden")
+        if target.has_role("super_admin"):
+            raise UserServiceError("บัญชี Super Admin มีทุกสิทธิ์อยู่แล้ว ไม่ต้องกำหนดสิทธิ์เฉพาะบุคคล", 400, "Validation Error")
+        if not any(target.has_role(r) for r in ("admin", "instructor")):
+            raise UserServiceError("กำหนดสิทธิ์เฉพาะบุคคลได้เฉพาะบัญชีเจ้าหน้าที่", 400, "Validation Error")
+
+        if not isinstance(data, dict) or not isinstance(data.get("overrides"), dict):
+            raise UserServiceError("กรุณาส่งรายการสิทธิ์ที่ต้องการกำหนด", 400, "Validation Error")
+        raw = data["overrides"]
+        if not all(isinstance(k, str) and isinstance(v, bool) for k, v in raw.items()):
+            raise UserServiceError("รูปแบบสิทธิ์ไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่", 400, "Validation Error")
+
+        perm_map = {
+            p.permission_name: p
+            for p in Permission.query.filter(Permission.permission_name.in_(list(raw.keys()))).all()
+        } if raw else {}
+        unknown = sorted(set(raw.keys()) - set(perm_map.keys()))
+        if unknown:
+            raise UserServiceError(
+                f"ไม่พบสิทธิ์ {', '.join(unknown)} ในระบบ กรุณารีเฟรชหน้าแล้วลองใหม่", 400, "Validation Error"
+            )
+
+        # เก็บเฉพาะที่ต่างจากบทบาทจริง: ให้เพิ่มสิทธิ์ที่บทบาทไม่มี / ถอนสิทธิ์ที่บทบาทมี
+        role_perms = target.get_role_permission_names()
+        cleaned = {
+            name: granted
+            for name, granted in raw.items()
+            if (granted and name not in role_perms) or (not granted and name in role_perms)
+        }
+
+        previous = target.get_permission_overrides()
+        UserPermissionOverride.query.filter_by(user_id=target.user_id).delete()
+        for name, granted in cleaned.items():
+            db.session.add(UserPermissionOverride(
+                user_id=target.user_id,
+                permission_id=perm_map[name].permission_id,
+                granted=granted,
+                updated_by=caller.user_id,
+            ))
+
+        db.session.add(AuditLog(
+            user_id=caller.user_id,
+            action="STAFF_PERMISSIONS_OVERRIDDEN",
+            entity_type="user",
+            entity_id=target.user_id,
+            details={
+                "actor_user_id": str(caller.user_id),
+                "target_email": target.email,
+                "previous_overrides": previous,
+                "new_overrides": cleaned,
+                "result": "SUCCESS",
+            },
+            ip_address=remote_addr
+        ))
+
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise UserServiceError("บันทึกสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500, "Internal Server Error")
+
+        effective = sorted(target.get_effective_permission_names())
+        return {
+            "message": "บันทึกสิทธิ์เฉพาะบุคคลเรียบร้อยแล้ว",
+            "id": str(target.user_id),
+            "customPermissions": cleaned,
+            "rolePermissions": sorted(role_perms),
+            "permissions": effective,
+            "permission_count": len(effective),
+        }
+
+    @classmethod
     def get_staff_list(cls, caller: User | None) -> dict:
         """Real staff users from PostgreSQL (super_admin, admin, instructor)."""
         staff_users = User.query.filter(
@@ -1071,12 +1171,11 @@ class UserService:
         for u in staff_users:
             role_names = [r.role_name for r in u.roles]
             primary = "super_admin" if "super_admin" in role_names else ("admin" if "admin" in role_names else "instructor")
-            # FB-18: สิทธิ์ที่มีผลจริง = ผลรวม (union) ของสิทธิ์จากทุก Role ที่ผู้ใช้มี ไม่นับซ้ำ
-            effective_permissions = sorted({
-                p.permission_name
-                for r in u.roles
-                for p in r.permissions.all()
-            })
+            # FB-18 / ข้อ 11: สิทธิ์จากบทบาท = union ของทุก Role (ไม่นับซ้ำ)
+            # สิทธิ์ที่มีผลจริง = สิทธิ์จากบทบาท ± สิทธิ์เฉพาะบุคคล (ใช้ตรรกะเดียวกับ has_permission)
+            role_permissions = sorted(u.get_role_permission_names())
+            overrides = {} if primary == "super_admin" else u.get_permission_overrides()
+            effective_permissions = sorted(u.get_effective_permission_names())
             results.append({
                 "id": str(u.user_id),
                 "name": u.profile.display_name if u.profile else u.email,
@@ -1085,9 +1184,33 @@ class UserService:
                 "roles": role_names,
                 "status": u.status,
                 "createdAt": u.created_at.strftime("%Y-%m-%d") if u.created_at else "",
-                "customPermissions": {},
+                "customPermissions": overrides,
+                "rolePermissions": role_permissions,
                 "permissions": effective_permissions,
                 "permission_count": len(effective_permissions),
             })
 
-        return {"staff": results, "total": len(results), "total_permissions": total_permissions}
+        # ข้อ 11: ตัวเลขต้องตรงกันทั้ง Backend และ Frontend
+        # - role_counts: นับตามบทบาทหลัก (roleId) คนละ 1 ครั้ง ผลรวมเท่ากับ total เสมอ
+        # - role_membership_counts: นับทุกบทบาทที่ถืออยู่ (คนที่มีหลายบทบาทถูกนับหลายครั้ง)
+        # - multi_role_count: จำนวนบัญชีที่มีบทบาทเจ้าหน้าที่มากกว่า 1 บทบาท
+        staff_role_ids = ("super_admin", "admin", "instructor")
+        role_counts = {rid: 0 for rid in staff_role_ids}
+        role_membership_counts = {rid: 0 for rid in staff_role_ids}
+        multi_role_count = 0
+        for item in results:
+            role_counts[item["roleId"]] += 1
+            held = [r for r in staff_role_ids if r in item["roles"]]
+            for r in held:
+                role_membership_counts[r] += 1
+            if len(held) > 1:
+                multi_role_count += 1
+
+        return {
+            "staff": results,
+            "total": len(results),
+            "total_permissions": total_permissions,
+            "role_counts": role_counts,
+            "role_membership_counts": role_membership_counts,
+            "multi_role_count": multi_role_count,
+        }

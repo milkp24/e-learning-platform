@@ -11,6 +11,31 @@ from app.models.admin import AuditLog
 from app.models.security import RefreshToken, TokenBlocklist
 
 
+STAFF_ROLE_NAMES = ("super_admin", "admin", "instructor")
+ROLE_PRIORITY = ("super_admin", "admin", "instructor", "student")
+
+
+def _primary_role_counts() -> dict:
+    """ข้อ 11: นับผู้ใช้ตามบทบาทหลัก (สูงสุด) คนละ 1 ครั้ง ผลรวมเท่ากับจำนวนผู้ใช้ทั้งหมดเสมอ
+
+    ลำดับ: super_admin > admin > instructor > student > none (ไม่มีบทบาท)
+    ใช้ตรรกะเดียวกับ roleId ใน /admin/staff ตัวเลขทุกหน้าจึงตรงกัน
+    """
+    from app.models.role import UserRole
+    held: dict = {}
+    rows = db.session.query(UserRole.user_id, Role.role_name).join(Role, Role.role_id == UserRole.role_id).all()
+    for user_id, role_name in rows:
+        held.setdefault(user_id, set()).add(role_name)
+
+    counts = {r: 0 for r in ROLE_PRIORITY}
+    counts["none"] = 0
+    for (user_id,) in db.session.query(User.user_id).all():
+        roles = held.get(user_id, set())
+        primary = next((r for r in ROLE_PRIORITY if r in roles), "none")
+        counts[primary] += 1
+    return counts
+
+
 class AnalyticsServiceError(Exception):
     """Base exception for admin analytics and dashboard metrics."""
     def __init__(self, message: str, status_code: int = 400, error: str = "Bad Request"):
@@ -34,6 +59,13 @@ class AnalyticsService:
         instructors_count = User.query.filter(User.roles.any(Role.role_name == "instructor")).count()
         admins_count = User.query.filter(User.roles.any(Role.role_name == "admin")).count()
         super_admins_count = User.query.filter(User.roles.any(Role.role_name == "super_admin")).count()
+        # ข้อ 11: นับผู้ดูแลระบบแบบไม่ซ้ำคน (บัญชีที่เป็นทั้ง admin และ super_admin นับ 1 ครั้ง)
+        staff_admins_count = User.query.filter(
+            User.roles.any(Role.role_name.in_(["admin", "super_admin"]))
+        ).count()
+        # ข้อ 11: จำนวนตามบทบาทหลัก และจำนวนเจ้าหน้าที่ (นิยามเดียวกับหน้าจัดการเจ้าหน้าที่)
+        primary_counts = _primary_role_counts()
+        staff_count = sum(primary_counts[r] for r in STAFF_ROLE_NAMES)
         active_accounts = User.query.filter_by(status="active").count()
         inactive_accounts = User.query.filter(User.status != "active").count()
 
@@ -82,6 +114,9 @@ class AnalyticsService:
             "instructorsCount": instructors_count,
             "adminsCount": admins_count,
             "superAdminsCount": super_admins_count,
+            "staffAdminsCount": staff_admins_count,
+            "staffCount": staff_count,
+            "usersByPrimaryRole": primary_counts,
             "activeAccounts": active_accounts,
             "inactiveAccounts": inactive_accounts,
             "recentRegistrations7d": recent_registrations_7d,
@@ -120,6 +155,8 @@ class AnalyticsService:
         students_count = User.query.filter(User.roles.any(Role.role_name == "student")).count()
         instructors_count = User.query.filter(User.roles.any(Role.role_name == "instructor")).count()
         admins_count = User.query.filter(User.roles.any(Role.role_name == "admin")).count()
+        primary_counts = _primary_role_counts()
+        staff_count = sum(primary_counts[r] for r in STAFF_ROLE_NAMES)
         active_accounts = User.query.filter_by(status="active").count()
         inactive_accounts = User.query.filter(User.status != "active").count()
 
@@ -138,6 +175,8 @@ class AnalyticsService:
             "studentsCount": students_count,
             "instructorsCount": instructors_count,
             "adminsCount": admins_count,
+            "staffCount": staff_count,
+            "usersByPrimaryRole": primary_counts,
             "activeAccounts": active_accounts,
             "inactiveAccounts": inactive_accounts,
             "totalCourses": total_courses,

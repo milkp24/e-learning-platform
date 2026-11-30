@@ -1,30 +1,50 @@
+// เลขหน้าที่จะแสดง: ไม่เกิน 7 ปุ่ม ที่เหลือใช้ "…"
+function pageItems(page, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const items = [1];
+  const start = Math.max(2, page - 1);
+  const end = Math.min(pages - 1, page + 1);
+  if (start > 2) items.push("…");
+  for (let i = start; i <= end; i += 1) items.push(i);
+  if (end < pages - 1) items.push("…");
+  items.push(pages);
+  return items;
+}
+
 /**
- * SchoolPagination Component
+ * SchoolPagination — "แสดง X รายการ จากทั้งหมด N โรงเรียน" + ปุ่มเลขหน้า
  */
-function SchoolPagination({ total, page, pages, onPageChange }) {
+function SchoolPagination({ total, shown, page, pages, onPageChange }) {
+  if (!total) return null;
+
   return (
-    <div className="flex items-center justify-between border-t border-[#E5E9E7] bg-[#FAFAFA] px-6 py-3.5">
-      <span className="text-xs text-[#6B7773] font-medium">
-        ทั้งหมด <strong className="text-[#26332F]">{total}</strong> แห่ง (หน้า {page} จาก {pages})
+    <div className="flex flex-col gap-3 border-t border-[#E5E9E7] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <span className="text-sm text-[#6B7773]">
+        แสดง {shown} รายการ จากทั้งหมด {total} โรงเรียน
       </span>
-      <div className="flex gap-1.5">
-        <button
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-          disabled={page <= 1}
-          type="button"
-          className="rounded-xl border border-[#E5E9E7] bg-white px-3.5 py-1.5 text-xs font-bold text-[#26332F] hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
-        >
-          ก่อนหน้า
-        </button>
-        <button
-          onClick={() => onPageChange(Math.min(pages, page + 1))}
-          disabled={page >= pages}
-          type="button"
-          className="rounded-xl border border-[#E5E9E7] bg-white px-3.5 py-1.5 text-xs font-bold text-[#26332F] hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
-        >
-          ถัดไป
-        </button>
-      </div>
+      {pages > 1 && (
+        <nav aria-label="เลขหน้า" className="flex flex-wrap gap-1.5">
+          {pageItems(page, pages).map((p, i) =>
+            p === "…" ? (
+              <span key={`gap-${i}`} className="flex h-10 w-8 items-center justify-center text-[#6B7773]">…</span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                aria-current={p === page ? "page" : undefined}
+                onClick={() => onPageChange(p)}
+                className={`h-10 min-w-10 rounded-xl px-3 text-sm font-bold transition cursor-pointer ${
+                  p === page
+                    ? "bg-[#004643] text-white"
+                    : "border border-[#E5E9E7] bg-white text-[#26332F] hover:bg-gray-50"
+                }`}
+              >
+                {p}
+              </button>
+            )
+          )}
+        </nav>
+      )}
     </div>
   );
 }

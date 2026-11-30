@@ -29,6 +29,7 @@ import AdminLogin from "../../pages/admin/AdminLogin";
 import AdminDashboard from "../../pages/admin/Dashboard";
 import AdminUsers from "../../pages/admin/Users";
 import AdminSchools from "../../pages/admin/AdminSchools";
+import SchoolForm from "../../pages/admin/SchoolForm";
 import AdminStaff from "../../pages/admin/Staff";
 import AdminRoles from "../../pages/admin/Roles";
 import AdminCourses from "../../pages/admin/Courses";
@@ -45,6 +46,8 @@ import Classrooms from "../../pages/shared/Classrooms";
 import ClassroomDetail from "../../pages/shared/ClassroomDetail";
 import LessonDetail from "../../pages/shared/LessonDetail";
 import CourseContentManager from "../../pages/shared/CourseContentManager";
+import CourseAccess from "../../pages/shared/CourseAccess";
+import CourseCreate from "../../pages/shared/CourseCreate";
 import Profile from "../../pages/shared/Profile";
 import InfoPage from "../../pages/shared/InfoPage";
 
@@ -100,6 +103,8 @@ function AppRoutes() {
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/schools" element={<AdminSchools />} />
+          <Route path="/admin/schools/new" element={<SchoolForm />} />
+          <Route path="/admin/schools/:schoolId/edit" element={<SchoolForm />} />
           <Route path="/admin/courses" element={<AdminCourses />} />
           <Route
             path="/admin/courses/:classroomId/manage"
@@ -135,6 +140,11 @@ function AppRoutes() {
             path="/classrooms/:classroomId/manage"
             element={<CourseContentManager />}
           />
+          <Route
+            path="/classrooms/:classroomId/access"
+            element={<CourseAccess />}
+          />
+          <Route path="/classrooms/new" element={<CourseCreate />} />
           <Route
             path="/classrooms/:classroomId/lessons/:lessonId"
             element={<LessonDetail />}

@@ -1,34 +1,49 @@
-import { useState, useEffect } from "react";
-import { LuX, LuUserPlus, LuUserCheck, LuMail, LuShield, LuCheck } from "react-icons/lu";
+import { useState, useEffect, useMemo } from "react";
+import { LuX, LuUserPlus, LuUserCheck, LuMail, LuShield, LuCheck, LuLock } from "react-icons/lu";
 import usePermissionStore from "../../../../features/permissions/store/usePermissionStore";
+import adminService from "../../../../services/adminService";
+
+const STAFF_ROLE_IDS = ["super_admin", "admin", "instructor"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function AddStaffModal({ isOpen, onClose, staffToEdit = null }) {
-  const { roles, addStaff, updateStaff } = usePermissionStore();
+  const { roles: storeRoles } = usePermissionStore();
+  // ข้อ 11: เลือกได้เฉพาะบทบาทเจ้าหน้าที่ที่มีอยู่จริงในฐานข้อมูล
+  const roles = useMemo(
+    () => storeRoles.filter((r) => STAFF_ROLE_IDS.includes(r.id)),
+    [storeRoles]
+  );
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [roleId, setRoleId] = useState(roles[1]?.id || "admin");
+  const [roleId, setRoleId] = useState("instructor");
   const [status, setStatus] = useState("active");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (staffToEdit) {
       setName(staffToEdit.name || "");
       setEmail(staffToEdit.email || "");
-      setRoleId(staffToEdit.roleId || roles[0]?.id || "");
+      setRoleId(staffToEdit.roleId || "instructor");
       setStatus(staffToEdit.status || "active");
     } else {
       setName("");
       setEmail("");
-      setRoleId(roles[1]?.id || roles[0]?.id || "admin");
+      setRoleId("instructor");
       setStatus("active");
     }
+    setPassword("");
+    setConfirmPassword("");
     setError("");
+    setIsSaving(false);
   }, [staffToEdit, isOpen, roles]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -42,20 +57,53 @@ export default function AddStaffModal({ isOpen, onClose, staffToEdit = null }) {
       return;
     }
 
-    if (staffToEdit) {
-      updateStaff(staffToEdit.id, {
-        name: cleanName,
-        email: cleanEmail,
-        roleId,
-        status,
-      });
-    } else {
-      addStaff({
-        name: cleanName,
-        email: cleanEmail,
-        roleId,
-        status,
-      });
+    if (!staffToEdit) {
+      if (password.length < 6) {
+        setError("รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน");
+        return;
+      }
+    }
+
+    // ข้อ 11: บันทึกลงฐานข้อมูลจริงทุกครั้ง ตัวเลขทุกหน้าจึงตรงกัน
+    setIsSaving(true);
+    try {
+      if (staffToEdit) {
+        if (!UUID_RE.test(String(staffToEdit.id))) {
+          setError("ไม่พบบัญชีนี้ในฐานข้อมูล กรุณารีเฟรชหน้าแล้วลองใหม่");
+          return;
+        }
+        const profileChanges = {};
+        if (cleanName !== (staffToEdit.name || "")) profileChanges.display_name = cleanName;
+        if (cleanEmail !== (staffToEdit.email || "").toLowerCase()) profileChanges.email = cleanEmail;
+        if (Object.keys(profileChanges).length > 0) {
+          await adminService.updateUser(staffToEdit.id, profileChanges);
+        }
+        if (roleId !== staffToEdit.roleId) {
+          // คงบทบาทที่ไม่ใช่เจ้าหน้าที่ไว้ (เช่น student) แล้วแทนบทบาทเจ้าหน้าที่ด้วยบทบาทที่เลือก
+          const otherRoles = (staffToEdit.roles || []).filter((r) => !STAFF_ROLE_IDS.includes(r));
+          await adminService.updateUserRoles(staffToEdit.id, [...otherRoles, roleId]);
+        }
+        if (status !== staffToEdit.status) {
+          await adminService.updateUserStatus(staffToEdit.id, status);
+        }
+      } else {
+        await adminService.createUser({
+          email: cleanEmail,
+          display_name: cleanName,
+          password,
+          roles: [roleId],
+          status,
+        });
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      return;
+    } finally {
+      setIsSaving(false);
     }
 
     onClose();
@@ -148,6 +196,47 @@ export default function AddStaffModal({ isOpen, onClose, staffToEdit = null }) {
             />
           </div>
 
+          {!staffToEdit && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="staff-password"
+                  className="text-xs font-bold text-[#26332F] flex items-center gap-1"
+                >
+                  <LuLock className="h-3.5 w-3.5 text-[#6B7773]" />
+                  <span>รหัสผ่านเริ่มต้น</span>
+                  <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  id="staff-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="อย่างน้อย 6 ตัวอักษร"
+                  className="w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3.5 py-2.5 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#ABD1C6]/30 transition"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="staff-password-confirm"
+                  className="text-xs font-bold text-[#26332F] flex items-center gap-1"
+                >
+                  <span>ยืนยันรหัสผ่าน</span>
+                  <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  id="staff-password-confirm"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3.5 py-2.5 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#ABD1C6]/30 transition"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label
@@ -201,10 +290,11 @@ export default function AddStaffModal({ isOpen, onClose, staffToEdit = null }) {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#ABD1C6] text-xs font-bold text-[#004643] hover:bg-[#97c4b7] active:scale-98 transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              disabled={isSaving}
+              className="disabled:opacity-60 disabled:cursor-wait px-5 py-2 rounded-xl bg-[#ABD1C6] text-xs font-bold text-[#004643] hover:bg-[#97c4b7] active:scale-98 transition shadow-xs cursor-pointer flex items-center gap-1.5"
             >
               <LuCheck className="h-4 w-4" />
-              <span>{staffToEdit ? "บันทึกการแก้ไข" : "เพิ่มเจ้าหน้าที่"}</span>
+              <span>{isSaving ? "กำลังบันทึก..." : staffToEdit ? "บันทึกการแก้ไข" : "เพิ่มเจ้าหน้าที่"}</span>
             </button>
           </div>
         </form>

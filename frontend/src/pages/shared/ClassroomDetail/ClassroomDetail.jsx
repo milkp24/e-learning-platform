@@ -16,6 +16,7 @@ import GuestLockModal from "../../../components/GuestLockModal";
 import { confirmDelete } from "../../../store/useConfirmStore";
 import { notify } from "../../../store/useToastStore";
 import { useJourneyStep } from "../../../features/learningJourney";
+import CourseManageTabs from "../../../features/courses/components/CourseManageTabs";
 
 /**
  * ClassroomDetail Page Component (หน้ารายละเอียดห้องเรียน)
@@ -425,6 +426,8 @@ function ClassroomDetail() {
         onCourseStatusAction={handleCourseStatusAction}
         isStatusBusy={isStatusBusy}
       />
+
+      {isOwnerOrAdmin && !isIoT101 && <CourseManageTabs classroomId={classroomId} active="detail" />}
 
       {/* กรณีเป็นคอร์ส IoT 101: แสดงโครงสร้าง Chapter 0-7 และ Episode ทั้งหมด */}
       {isIoT101 ? (

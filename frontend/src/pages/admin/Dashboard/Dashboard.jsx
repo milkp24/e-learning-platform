@@ -1,5 +1,6 @@
 import { useState } from "react";
 import useDashboardStats from "../../../hooks/admin/useDashboardStats";
+import useAuthStore from "../../../store/useAuthStore";
 import DashboardHeader from "./components/DashboardHeader";
 import SuperAdminOverviewCards from "./components/SuperAdminOverviewCards";
 import UsageOverviewSection from "./components/UsageOverviewSection";
@@ -33,6 +34,8 @@ import { DEFAULT_RANGE } from "../../../features/reports";
  */
 function Dashboard() {
   const { stats, isLoading, error, refetch } = useDashboardStats();
+  // ข้อ 11: ภาพรวมเจ้าหน้าที่ใช้ข้อมูลจาก /admin/staff ซึ่งเปิดให้ Super Admin เท่านั้น
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
   // ข้อ 31: ช่วงวันที่ { range, start, end } ใช้ร่วมกันทั้งหน้า
   const [dateFilter, setDateFilter] = useState(DEFAULT_RANGE);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
@@ -76,7 +79,7 @@ function Dashboard() {
       <UsageOverviewSection dateFilter={dateFilter} />
 
       {/* 4. Staff Permission Governance Summary */}
-      <StaffPermissionSummarySection />
+      {isSuperAdmin && <StaffPermissionSummarySection />}
 
       {/* 5. Pending Actions Section */}
       <PendingActionsSection />

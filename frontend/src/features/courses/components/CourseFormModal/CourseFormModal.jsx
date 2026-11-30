@@ -1,21 +1,32 @@
+import { COURSE_ICONS } from "../../utils/courseIcons";
 import { useEffect, useRef, useState } from "react";
-import { LuX, LuUpload, LuFilePen, LuSend, LuLoader } from "react-icons/lu";
+import { LuX, LuUpload, LuFilePen, LuSend, LuLoader, LuPlus } from "react-icons/lu";
+import { classroomService } from "../../../../services/classroomService";
 import { IMAGE_ACCEPT, mediaService, validateImageFile } from "../../../../services/mediaService";
 import { resolveMediaUrl } from "../../../../utils/mediaUrl";
 import { COURSE_VISIBILITY_OPTIONS } from "../../utils/courseVisibility";
+import SchoolAccessPicker, {
+  EMPTY_SCHOOL_ACCESS,
+  normalizeSchoolAccess,
+  schoolAccessError,
+} from "../SchoolAccessPicker";
 
 // ======================================================
 // CourseFormModal — ฟอร์มสร้าง / แก้ไขคอร์ส (ใช้ร่วมกันทุกหน้า ทุกบทบาท)
 // - mode="create": เลือกได้ว่าจะสร้างเป็นฉบับร่าง หรือเผยแพร่
 //                   (ผู้ไม่มีสิทธิ์ courses.publish จะเห็นเป็น "ส่งตรวจก่อนเผยแพร่")
 // - mode="edit":   แก้ชื่อ คำอธิบาย รูปปก (เปลี่ยนสถานะใช้ปุ่มสถานะบนการ์ด/ตาราง)
-// ส่งเฉพาะฟิลด์ที่ Backend บันทึกจริง (ชื่อ, คำอธิบาย, รูปปก, สถานะ, การมองเห็น)
+// ส่งเฉพาะฟิลด์ที่ Backend บันทึกจริง (ชื่อ, คำอธิบาย, หมวดหมู่, รูปปก, สถานะ, การมองเห็น)
+// หมวดหมู่: เลือกหมวดที่มีอยู่ หรือกด "เพิ่มหมวดหมู่ใหม่" แล้วพิมพ์ชื่อ
+//   ส่งเป็น category_name — Backend ใช้หมวดเดิมถ้าชื่อตรงกัน (ไม่สนตัวพิมพ์) หรือสร้างหมวดใหม่ให้
 // การมองเห็น (ข้อ 1): สาธารณะ / จำกัดสิทธิ์ / ซ่อน ตั้งได้ทั้งตอนสร้างและแก้ไข
 // รูปปก (ข้อ 22): เลือกรูปแล้วอัปโหลดขึ้นเซิร์ฟเวอร์ทันที เก็บแค่ที่อยู่ไฟล์ ไม่เก็บ Base64
 //   ระหว่างอัปโหลดแสดงตัวอย่างจากไฟล์ในเครื่อง จึงไม่ต้องรอโหลดรูปซ้ำจากเซิร์ฟเวอร์
+// สิทธิ์โรงเรียน (Phase 2): ทุกโรงเรียน หรือเลือกเฉพาะโรงเรียน + ระดับชั้น ตั้งได้ในขั้นตอนเดียวกับการสร้าง
+//   โหมดแก้ไขโหลดค่าที่บันทึกไว้เดิมมาแสดง ส่งไปกับคอร์สเป็น school_access
 // ======================================================
 
-function getCreateOptions(canPublish) {
+export function getCreateOptions(canPublish) {
   return [
     {
       key: "draft",
@@ -39,6 +50,8 @@ function getCreateOptions(canPublish) {
   ];
 }
 
+const NEW_CATEGORY = "__new__";
+
 const inputClass =
   "w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none transition shadow-2xs";
 const labelClass = "block text-xs font-bold uppercase tracking-wider text-[#26332F]";
@@ -59,12 +72,21 @@ function CourseFormModal({
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [status, setStatus] = useState("draft");
   const [visibility, setVisibility] = useState("public");
+  const [icon, setIcon] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [categoryChoice, setCategoryChoice] = useState(""); // ชื่อหมวดที่เลือก, "" = ไม่ระบุ, NEW_CATEGORY = เพิ่มใหม่
+  const [newCategory, setNewCategory] = useState("");
   const [previewError, setPreviewError] = useState(false);
   const [fileError, setFileError] = useState("");
   const [localPreview, setLocalPreview] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [schoolAccess, setSchoolAccess] = useState(EMPTY_SCHOOL_ACCESS);
+  const [accessLoaded, setAccessLoaded] = useState(true);
+  const [accessFailed, setAccessFailed] = useState(false);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const uploadSeq = useRef(0);
   const originalThumbnail = isEdit ? course?.thumbnail_url || course?.cover_image || "" : "";
+  const originalCategory = isEdit ? course?.category_name || "" : "";
 
   // เปิดฟอร์มใหม่ทุกครั้ง: โหมดแก้ไขเติมค่าเดิม, โหมดสร้างล้างค่า (เริ่มที่ฉบับร่าง)
   useEffect(() => {
@@ -74,11 +96,56 @@ function CourseFormModal({
     setThumbnailUrl(isEdit ? course?.thumbnail_url || course?.cover_image || "" : "");
     setStatus("draft");
     setVisibility(isEdit ? course?.visibility || "public" : "public");
+    setIcon(isEdit ? course?.icon || "" : "");
+    setCategoryChoice(isEdit ? course?.category_name || "" : "");
+    setNewCategory("");
     setPreviewError(false);
     setFileError("");
     setLocalPreview("");
     setIsUploading(false);
+    setTriedSubmit(false);
+    setSchoolAccess(EMPTY_SCHOOL_ACCESS);
+    setAccessLoaded(!isEdit);
+    setAccessFailed(false);
   }, [isOpen, isEdit, course]);
+
+  // โหมดแก้ไข: โหลดสิทธิ์โรงเรียนที่บันทึกไว้เดิม (TC-06)
+  useEffect(() => {
+    if (!isOpen || !isEdit || !course) return undefined;
+    const id = course.classroom_id || course.course_id || course.id;
+    let cancelled = false;
+    classroomService
+      .getSchoolAccess(id)
+      .then((res) => {
+        if (!cancelled) setSchoolAccess(normalizeSchoolAccess(res));
+      })
+      .catch(() => {
+        if (!cancelled) setAccessFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setAccessLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isEdit, course]);
+
+  // โหลดรายการหมวดหมู่ทุกครั้งที่เปิดฟอร์ม (หมวดที่เพิ่งเพิ่มจะขึ้นในครั้งถัดไป)
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let cancelled = false;
+    classroomService
+      .getCategories()
+      .then((res) => {
+        if (!cancelled) setCategories((res.categories || []).map((c) => c.name));
+      })
+      .catch(() => {
+        if (!cancelled) setCategories([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // คืนหน่วยความจำของรูปตัวอย่างเมื่อเปลี่ยนรูปหรือปิดฟอร์ม
   useEffect(() => {
@@ -127,18 +194,33 @@ function CourseFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim() || isUploading) return;
+    setTriedSubmit(true);
+    if (!title.trim() || isUploading || schoolAccessError(schoolAccess)) return;
+    const isNewCategory = categoryChoice === NEW_CATEGORY;
+    if (isNewCategory && !newCategory.trim()) return;
     const payload = {
       title: title.trim(),
       description: description.trim() || null,
       visibility,
     };
+    // ไอคอนคอร์ส: แก้ไขส่งเฉพาะเมื่อเปลี่ยน
+    if (!isEdit || (icon || null) !== (course?.icon || null)) payload.icon = icon || null;
     // แก้ไขคอร์ส: ส่งรูปปกเฉพาะเมื่อเปลี่ยน (รูปเก่าที่เป็น Base64 จะได้ไม่ถูกปฏิเสธตอนบันทึกชื่อ)
     const cover = thumbnailUrl.trim() || null;
     if (!isEdit || cover !== (originalThumbnail || null)) payload.thumbnail_url = cover;
     if (!isEdit) payload.status = status;
+    // ส่งสิทธิ์โรงเรียนเมื่อโหลดค่าเดิมเสร็จแล้ว (กันค่าว่างทับของเดิมตอนแก้ไข)
+    if (accessLoaded && !accessFailed) payload.school_access = schoolAccess;
+    const categoryName = (isNewCategory ? newCategory.trim() : categoryChoice) || null;
+    if (!isEdit || categoryName !== (originalCategory || null)) payload.category_name = categoryName;
     onSubmit(payload);
   };
+
+  const categoryOptions =
+    categoryChoice && categoryChoice !== NEW_CATEGORY && !categories.includes(categoryChoice)
+      ? [categoryChoice, ...categories]
+      : categories;
+  const needsNewCategoryName = categoryChoice === NEW_CATEGORY && !newCategory.trim();
 
   const isUploadedFile = thumbnailUrl.startsWith("/api/") || thumbnailUrl.startsWith("data:");
   const previewSrc = localPreview || resolveMediaUrl(thumbnailUrl);
@@ -217,6 +299,81 @@ function CourseFormModal({
               className={`${inputClass} resize-none`}
             />
           </div>
+
+          {/* หมวดหมู่: เลือกหมวดเดิม หรือเพิ่มหมวดใหม่ */}
+          <div className="space-y-1.5">
+            <label htmlFor="course-category" className={labelClass}>
+              หมวดหมู่
+            </label>
+            <select
+              id="course-category"
+              value={categoryChoice}
+              onChange={(e) => {
+                setCategoryChoice(e.target.value);
+                if (e.target.value !== NEW_CATEGORY) setNewCategory("");
+              }}
+              className={`${inputClass} cursor-pointer`}
+            >
+              <option value="">— ไม่ระบุหมวดหมู่ —</option>
+              {categoryOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value={NEW_CATEGORY}>+ เพิ่มหมวดหมู่ใหม่...</option>
+            </select>
+            {categoryChoice === NEW_CATEGORY && (
+              <div className="flex items-center gap-2">
+                <LuPlus className="h-4 w-4 shrink-0 text-[#004643]" aria-hidden="true" />
+                <input
+                  type="text"
+                  aria-label="ชื่อหมวดหมู่ใหม่"
+                  autoFocus
+                  value={newCategory}
+                  maxLength={100}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  placeholder="พิมพ์ชื่อหมวดหมู่ใหม่ เช่น Robotics"
+                  className={inputClass}
+                />
+              </div>
+            )}
+            {categoryChoice === NEW_CATEGORY && (
+              <p className="text-[11px] text-[#6B7773]">
+                หมวดหมู่ใหม่จะถูกบันทึกพร้อมคอร์ส และเลือกใช้กับคอร์สอื่นได้ทันที
+              </p>
+            )}
+          </div>
+
+          {/* ไอคอนคอร์ส (แสดงบนหัวการ์ดหน้าคอร์ส) */}
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>ไอคอนคอร์ส</legend>
+            <div role="radiogroup" aria-label="ไอคอนคอร์ส" className="flex flex-wrap gap-2">
+              {COURSE_ICONS.map(({ key, label, Icon }) => {
+                const selected = icon === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => setIcon(selected ? "" : key)}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
+                      selected
+                        ? "border-[#004643] bg-[#004643] text-white"
+                        : "border-[#E5E9E7] bg-white text-[#6B7773] hover:border-[#ABD1C6] hover:text-[#004643]"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[#6B7773]">
+              {icon ? `เลือก: ${COURSE_ICONS.find((i) => i.key === icon)?.label} · กดซ้ำเพื่อยกเลิก` : "ไม่เลือก = ใช้ไอคอนเริ่มต้น"}
+            </p>
+          </fieldset>
 
           {/* สร้างใหม่: เลือกฉบับร่าง หรือเผยแพร่ / ส่งตรวจ ตามสิทธิ์ */}
           {!isEdit && (
@@ -300,6 +457,20 @@ function CourseFormModal({
             </div>
           </fieldset>
 
+          {/* สิทธิ์โรงเรียน / ระดับชั้น (Phase 2) */}
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>โรงเรียนที่เข้าถึงคอร์สนี้ได้</legend>
+            {accessFailed ? (
+              <p className="text-xs text-rose-600">
+                โหลดสิทธิ์โรงเรียนเดิมไม่สำเร็จ การบันทึกครั้งนี้จะไม่เปลี่ยนสิทธิ์โรงเรียน
+              </p>
+            ) : accessLoaded ? (
+              <SchoolAccessPicker value={schoolAccess} onChange={setSchoolAccess} showError={triedSubmit} />
+            ) : (
+              <p className="text-xs text-[#6B7773]">กำลังโหลดสิทธิ์โรงเรียนที่บันทึกไว้...</p>
+            )}
+          </fieldset>
+
           <div className="space-y-2">
             <span className={labelClass}>รูปปกคอร์ส</span>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -372,7 +543,7 @@ function CourseFormModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || isUploading || !title.trim()}
+              disabled={isSubmitting || isUploading || !title.trim() || needsNewCategoryName || !accessLoaded}
               className="rounded-xl bg-[#ABD1C6] px-6 py-2.5 text-xs font-bold text-[#20302C] hover:bg-[#9bc3b7] disabled:opacity-50 transition cursor-pointer shadow-sm"
             >
               {submitLabel}

@@ -142,10 +142,8 @@ function CourseListPage() {
   const canManage = (course) => Boolean(course.can_manage ?? (isAdmin || (isInstructor && course.is_owner)));
 
   // ---------- สร้าง / แก้ไข ----------
-  const openCreate = () => {
-    setFormError("");
-    setForm({ open: true, mode: "create", course: null });
-  };
+  // สร้างคอร์สใหม่ใช้หน้าเต็ม /classrooms/new (Mockup หน้า 3) ฟอร์ม Modal ใช้สำหรับแก้ไข
+  const openCreate = () => navigate("/classrooms/new");
   const openEdit = (course) => {
     setFormError("");
     setForm({ open: true, mode: "edit", course });

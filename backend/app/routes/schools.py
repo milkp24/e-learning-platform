@@ -341,6 +341,47 @@ def update_school_member_role(school_id, membership_id):
         return internal_error(e)
 
 
+@schools_bp.route("/admin/schools/<school_id>/members/import", methods=["POST"])
+@roles_required("admin")
+def import_school_members(school_id):
+    """นำเข้าสมาชิกจากไฟล์ {"rows": [{email, role, classroom}], "dry_run": bool} (schools.edit)"""
+    caller = get_current_user()
+    ip_addr = request.remote_addr or "127.0.0.1"
+    try:
+        result, status_code = SchoolService.import_school_members(
+            caller=caller,
+            school_id_raw=school_id,
+            data=request.get_json(silent=True) or {},
+            ip_address=ip_addr,
+        )
+        return jsonify(result), status_code
+    except SchoolServiceError as e:
+        return jsonify({"error": e.error, "message": e.message}), e.status_code
+    except Exception as e:
+        return internal_error(e)
+
+
+@schools_bp.route("/admin/schools/<school_id>/members/<membership_id>/classrooms", methods=["PUT"])
+@roles_required("admin")
+def set_member_classrooms(school_id, membership_id):
+    """กำหนดห้องเรียนของสมาชิกในโรงเรียน {"classroom_ids": [...]} (schools.edit)"""
+    caller = get_current_user()
+    ip_addr = request.remote_addr or "127.0.0.1"
+    try:
+        result, status_code = SchoolService.set_member_classrooms(
+            caller=caller,
+            school_id_raw=school_id,
+            membership_id_raw=membership_id,
+            data=request.get_json(silent=True) or {},
+            ip_address=ip_addr,
+        )
+        return jsonify(result), status_code
+    except SchoolServiceError as e:
+        return jsonify({"error": e.error, "message": e.message}), e.status_code
+    except Exception as e:
+        return internal_error(e)
+
+
 @schools_bp.route("/admin/schools/<school_id>/members/<membership_id>", methods=["DELETE"])
 @roles_required("admin")
 def remove_school_member(school_id, membership_id):

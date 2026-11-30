@@ -9,6 +9,8 @@ import {
 import usePermissionStore from "../../../../features/permissions/store/usePermissionStore";
 import PermissionMatrix from "../../../../features/permissions/components/PermissionMatrix/PermissionMatrix";
 import { getAllPermissionKeys } from "../../../../features/permissions/data/permissionsData";
+import adminService from "../../../../services/adminService";
+import { notify } from "../../../../store/useToastStore";
 
 /**
  * StaffPermissionModal
@@ -16,16 +18,21 @@ import { getAllPermissionKeys } from "../../../../features/permissions/data/perm
  * Supports individual user overrides on top of their base role permissions.
  */
 export default function StaffPermissionModal({ staff, isOpen, onClose }) {
-  const { roles, updateStaffPermissions } = usePermissionStore();
+  const { roles } = usePermissionStore();
+  const [isSaving, setIsSaving] = useState(false);
+  // Super Admin มีทุกสิทธิ์เสมอ ไม่ใช้สิทธิ์เฉพาะบุคคล (Backend ปฏิเสธเช่นกัน)
+  const isReadOnly = staff?.roleId === "super_admin";
 
   const currentRole = useMemo(() => {
     if (!staff) return null;
     return roles.find((r) => r.id === staff.roleId) || null;
   }, [staff, roles]);
 
+  // ข้อ 11: สิทธิ์จากบทบาทใช้ค่าจาก Backend (รวมทุกบทบาทที่บัญชีถืออยู่) ถ้ามี
   const baseRolePermissions = useMemo(() => {
+    if (Array.isArray(staff?.rolePermissions)) return staff.rolePermissions;
     return currentRole?.permissions || [];
-  }, [currentRole]);
+  }, [staff, currentRole]);
 
   // Compute initial effective permissions for this staff
   const initialEffective = useMemo(() => {
@@ -54,7 +61,8 @@ export default function StaffPermissionModal({ staff, isOpen, onClose }) {
   if (!isOpen || !staff) return null;
 
   // Handle saving overrides
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (isReadOnly || isSaving) return;
     const baseSet = new Set(baseRolePermissions);
     const currentSet = new Set(selectedPermissions);
 
@@ -75,7 +83,20 @@ export default function StaffPermissionModal({ staff, isOpen, onClose }) {
       }
     });
 
-    updateStaffPermissions(staff.id, newOverrides);
+    // ข้อ 11: บันทึกลงฐานข้อมูล แล้วหน้ารายการจะโหลดตัวเลขใหม่ตอนปิดหน้าต่าง
+    setIsSaving(true);
+    try {
+      await adminService.updateStaffPermissions(staff.id, newOverrides);
+    } catch (err) {
+      notify.show(
+        "error",
+        err.response?.data?.message || "บันทึกสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+      );
+      return;
+    } finally {
+      setIsSaving(false);
+    }
+    notify.show("success", `บันทึกสิทธิ์เฉพาะบุคคลของ ${staff.name} เรียบร้อยแล้ว`);
     setSaveSuccess(true);
     setTimeout(() => {
       setSaveSuccess(false);
@@ -166,7 +187,8 @@ export default function StaffPermissionModal({ staff, isOpen, onClose }) {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#FAFAFA]/40 space-y-4">
           <PermissionMatrix
             selectedPermissions={selectedPermissions}
-            onChange={setSelectedPermissions}
+            onChange={isReadOnly ? () => {} : setSelectedPermissions}
+            readOnly={isReadOnly}
             rolePermissions={baseRolePermissions}
             isUserOverrideMode={true}
             onResetToRole={handleResetToRole}
@@ -201,10 +223,12 @@ export default function StaffPermissionModal({ staff, isOpen, onClose }) {
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl bg-[#ABD1C6] text-xs font-bold text-[#004643] hover:bg-[#97c4b7] active:scale-98 transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              disabled={isReadOnly || isSaving}
+              title={isReadOnly ? "บัญชี Super Admin มีทุกสิทธิ์อยู่แล้ว" : undefined}
+              className="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2 rounded-xl bg-[#ABD1C6] text-xs font-bold text-[#004643] hover:bg-[#97c4b7] active:scale-98 transition shadow-xs cursor-pointer flex items-center gap-1.5"
             >
               <LuCheck className="h-4 w-4" />
-              <span>บันทึกการกำหนดสิทธิ์</span>
+              <span>{isSaving ? "กำลังบันทึก..." : "บันทึกการกำหนดสิทธิ์"}</span>
             </button>
           </div>
         </div>

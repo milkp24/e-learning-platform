@@ -9,8 +9,10 @@ import usePermissionStore from "../../../../features/permissions/store/usePermis
 import adminService from "../../../../services/adminService";
 
 export default function StaffPermissionSummarySection() {
-  const { roles: storeRoles, staffList: storeStaffList } = usePermissionStore();
+  const { roles: storeRoles } = usePermissionStore();
   const [realStaff, setRealStaff] = useState(null);
+  const [roleCounts, setRoleCounts] = useState(null);
+  const [multiRoleCount, setMultiRoleCount] = useState(0);
   const [, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -20,6 +22,8 @@ export default function StaffPermissionSummarySection() {
         const res = await adminService.getStaff();
         if (isMounted && res && Array.isArray(res.staff)) {
           setRealStaff(res.staff);
+          setRoleCounts(res.role_counts || null);
+          setMultiRoleCount(Number(res.multi_role_count) || 0);
         }
       } catch (err) {
         console.error("Failed to load staff list from backend:", err);
@@ -33,7 +37,8 @@ export default function StaffPermissionSummarySection() {
     };
   }, []);
 
-  const staffList = realStaff || storeStaffList;
+  // ข้อ 11: ใช้ข้อมูลจริงเท่านั้น ไม่ย้อนไปใช้ข้อมูลตัวอย่าง (mock) ที่ทำให้ตัวเลขไม่ตรง
+  const staffList = realStaff || [];
   const activeStaff = staffList.filter((s) => s.status === "active").length;
   const staffWithOverrides = staffList.filter(
     (s) => s.customPermissions && Object.keys(s.customPermissions).length > 0
@@ -149,11 +154,11 @@ const staffRoleDefinitions = [
         </span>
         <div className="flex flex-wrap gap-2">
           {staffRoleDefinitions.map((r) => {
-            const count = staffList.filter((s) => {
-              if (s.roleId === r.id) return true;
-              if (Array.isArray(s.roles) && s.roles.includes(r.id)) return true;
-              return false;
-            }).length;
+            // ข้อ 11: นับตามบทบาทหลักคนละ 1 ครั้ง ผลรวมจึงเท่ากับจำนวนเจ้าหน้าที่ทั้งหมด
+            const count =
+              roleCounts && Number.isInteger(roleCounts[r.id])
+                ? roleCounts[r.id]
+                : staffList.filter((s) => s.roleId === r.id).length;
             return (
               <div
                 key={r.id}
@@ -167,6 +172,11 @@ const staffRoleDefinitions = [
             );
           })}
         </div>
+        {multiRoleCount > 0 && (
+          <p className="mt-2 text-[11px] text-[#6B7773]">
+            นับตามบทบาทหลักของแต่ละบัญชี (มี {multiRoleCount} บัญชีที่ถือหลายบทบาท นับครั้งเดียวตามบทบาทสูงสุด)
+          </p>
+        )}
       </div>
     </div>
   );

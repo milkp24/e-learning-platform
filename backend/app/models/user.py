@@ -116,18 +116,41 @@ class User(db.Model):
             data["permissions"] = self.get_permissions()
         return data
 
+    def get_permission_overrides(self) -> dict:
+        """สิทธิ์เฉพาะบุคคล (ข้อ 11) ในรูป {permission_name: True/False}"""
+        from app.models.role import UserPermissionOverride
+        if self.user_id is None:
+            return {}
+        rows = UserPermissionOverride.query.filter_by(user_id=self.user_id).all()
+        return {r.permission.permission_name: bool(r.granted) for r in rows if r.permission}
+
+    def get_role_permission_names(self) -> set:
+        """สิทธิ์ที่ได้จากทุกบทบาทรวมกัน (union ไม่นับซ้ำ) ยังไม่รวมสิทธิ์เฉพาะบุคคล"""
+        if self.has_role("super_admin"):
+            from app.models.role import Permission
+            return {p.permission_name for p in Permission.query.all()}
+        return {p.permission_name for role in self.roles for p in role.permissions}
+
+    def get_effective_permission_names(self) -> set:
+        """สิทธิ์ที่มีผลจริง = สิทธิ์จากบทบาท + ที่ให้เพิ่ม - ที่ถอนออก (ไม่ดูสถานะบัญชี)
+
+        Super Admin มีทุกสิทธิ์เสมอ ไม่ใช้สิทธิ์เฉพาะบุคคล
+        """
+        perms = self.get_role_permission_names()
+        if self.has_role("super_admin"):
+            return perms
+        for name, granted in self.get_permission_overrides().items():
+            if granted:
+                perms.add(name)
+            else:
+                perms.discard(name)
+        return perms
+
     def get_permissions(self) -> list[str]:
         """Return list of distinct permission names for this user dynamically from database."""
         if self.status != "active":
             return []
-        if self.has_role("super_admin"):
-            from app.models.role import Permission
-            return [p.permission_name for p in Permission.query.all()]
-        perms = set()
-        for role in self.roles:
-            for p in role.permissions:
-                perms.add(p.permission_name)
-        return sorted(list(perms))
+        return sorted(self.get_effective_permission_names())
 
     def has_permission(self, perm_name: str) -> bool:
         """Check if active user possesses a specific permission (dynamically from DB)."""
@@ -135,11 +158,7 @@ class User(db.Model):
             return False
         if self.has_role("super_admin"):
             return True
-        for role in self.roles:
-            for p in role.permissions:
-                if p.permission_name == perm_name:
-                    return True
-        return False
+        return perm_name in self.get_effective_permission_names()
 
 
 class UserProfile(db.Model):

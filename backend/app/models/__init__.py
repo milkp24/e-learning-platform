@@ -16,6 +16,7 @@ from app.models.role import (
     UserRole,
     Permission,
     RolePermission,
+    UserPermissionOverride,
     seed_default_roles,
 )
 from app.models.security import (
@@ -51,6 +52,12 @@ from app.models.classroom import (
     Journal,
     Review,
     Enrollment,
+)
+
+# Phase 2: สิทธิ์เข้าคอร์สตามโรงเรียน / ระดับชั้น / รายบุคคล
+from app.models.course_access import (
+    CourseSchoolAccess,
+    CourseUserOverride,
 )
 
 # Module 3: Streaming & Live Classes
@@ -182,6 +189,8 @@ __all__ = [
     "Journal",
     "Review",
     "Enrollment",
+    "CourseSchoolAccess",
+    "CourseUserOverride",
     # Module 3
     "OnlineRoom",
     "LiveSchedule",

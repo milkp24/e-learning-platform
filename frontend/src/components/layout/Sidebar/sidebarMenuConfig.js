@@ -19,6 +19,7 @@ import {
   LuBuilding,
   LuFilePen,
   LuClipboardCheck,
+  LuCirclePlus,
 } from "react-icons/lu";
 
 /**
@@ -205,6 +206,12 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
           type: "link",
         },
         {
+          label: "สร้างคอร์สใหม่",
+          path: "/classrooms/new",
+          icon: LuCirclePlus,
+          type: "link",
+        },
+        {
           label: "คอร์สฉบับร่าง",
           path: "/classrooms?view=drafts",
           icon: LuFilePen,
@@ -270,10 +277,12 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
       type: "link",
     },
     {
-      label: "โรงเรียนและสถานศึกษา",
+      label: "จัดการโรงเรียน",
       path: "/admin/schools",
       icon: LuBuilding,
       type: "link",
+      // ให้เมนูยัง active ตอนอยู่หน้าเพิ่ม/แก้ไขโรงเรียน (/admin/schools/new, /admin/schools/:id/edit)
+      matchPrefix: true,
     },
   ];
 
@@ -348,6 +357,12 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
           label: "คอร์สเรียนของฉัน",
           path: "/classrooms?view=mine",
           icon: LuBookMarked,
+          type: "link",
+        },
+        {
+          label: "สร้างคอร์สใหม่",
+          path: "/classrooms/new",
+          icon: LuCirclePlus,
           type: "link",
         },
         {

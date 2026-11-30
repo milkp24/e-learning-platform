@@ -8,18 +8,17 @@ import {
   LuTarget,
   LuUserPlus,
 } from "react-icons/lu";
-import usePermissionStore from "../../../../features/permissions/store/usePermissionStore";
 
 /**
  * SuperAdminOverviewCards
  * Renders 8 Production-grade Overview Cards
  */
 export default function SuperAdminOverviewCards({ stats }) {
-  const { staffList } = usePermissionStore();
 
   const totalUsers = stats?.totalUsers ?? 0;
   const activeUsers = stats?.activeAccounts ?? 0;
-  const totalStaff = stats?.totalStaff ?? (staffList?.length || stats?.adminsCount || 0);
+  // ข้อ 11: ใช้ค่าจาก Backend เท่านั้น (นิยามเดียวกับหน้าจัดการเจ้าหน้าที่)
+  const totalStaff = stats?.totalStaff ?? 0;
   const totalCourses = stats?.totalCourses ?? 0;
   const totalLessons = stats?.totalLessons ?? 0;
   const totalQuizzes = stats?.totalQuizzes ?? 0;
@@ -49,7 +48,7 @@ export default function SuperAdminOverviewCards({ stats }) {
       id: "staff",
       title: "เจ้าหน้าที่",
       value: totalStaff,
-      subtext: "ผู้ดูแลและเจ้าหน้าที่",
+      subtext: "ผู้ดูแลระบบและผู้สอน",
       icon: LuShieldCheck,
       accentColor: "#0284C7",
       bgTint: "bg-sky-50",

@@ -1,131 +1,92 @@
-import { LuEye, LuPencil, LuTrash2, LuBuilding, LuGraduationCap, LuUsers } from "react-icons/lu";
+import { LuTrash2 } from "react-icons/lu";
+
+// ตัวอักษรแรกของชื่อที่ไม่ใช่คำนำหน้า "โรงเรียน" เช่น "โรงเรียนตัวอย่าง A" → "A", "สาธิต" → "ส"
+export function schoolInitial(name = "") {
+  const words = name.replace(/^โรงเรียน/, "").trim().split(/\s+/).filter(Boolean);
+  const last = words[words.length - 1] || name;
+  const ch = /^[A-Za-z0-9]/.test(last) ? last[0] : (words[0] || name).replace(/^[ะ-๎]+/, "")[0];
+  return (ch || "?").toUpperCase();
+}
+
+export function SchoolStatusBadge({ status, size = "md" }) {
+  const active = status === "active";
+  const pad = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-3 py-1 text-xs";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full font-bold ${pad} ${
+        active ? "bg-emerald-50 text-[#004643]" : "bg-gray-100 text-[#4B5563]"
+      }`}
+    >
+      {active ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+    </span>
+  );
+}
 
 /**
- * SchoolTableRow Component
- * Displays a single school record with status, counts, and action buttons
- * Respects Dynamic Permission Matrix: schools.edit, schools.delete
+ * SchoolTableRow — 1 แถวโรงเรียน (คลิกชื่อเพื่อดูรายละเอียด)
  */
 function SchoolTableRow({
   school,
   onOpenDetailModal,
-  onOpenEditModal,
-  onOpenDeleteModal,
+  onEdit,
+  onDelete,
   canEditSchool,
   canDeleteSchool,
+  showActions,
 }) {
-  const classroomCount = school.classroom_count || 0;
-  const memberCount = school.member_count || 0;
-  const hasLinkedData = classroomCount > 0 || memberCount > 0;
-
   return (
-    <tr className="hover:bg-[#FAFAFA] transition duration-150">
-      {/* School Name & Code */}
+    <tr className="transition hover:bg-[#FAFAFA]">
       <td className="px-6 py-4">
         <button
           type="button"
-          onClick={() => onOpenDetailModal && onOpenDetailModal(school)}
-          className="flex items-center gap-3 text-left group cursor-pointer focus:outline-none"
+          onClick={() => onOpenDetailModal(school)}
+          title="ดูรายละเอียด ห้องเรียน และสมาชิก"
+          className="group flex items-center gap-3 text-left cursor-pointer"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ABD1C6]/30 text-xs font-black text-[#004643] group-hover:bg-[#ABD1C6] transition">
-            <LuBuilding className="h-4 w-4" />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ABD1C6]/30 text-base font-black text-[#004643]">
+            {schoolInitial(school.name)}
           </span>
-          <div>
-            <span className="font-bold text-[#26332F] group-hover:text-[#004643] transition block">
-              {school.name}
+          <span className="min-w-0">
+            <span className="block font-bold text-[#26332F] group-hover:text-[#004643]">{school.name}</span>
+            <span className="block text-xs text-[#6B7773]">
+              รหัสโรงเรียน: {school.code || "—"} · {school.member_count ?? 0} สมาชิก · {school.classroom_count ?? 0} ห้องเรียน
             </span>
-            {school.code && (
-              <span className="text-[11px] font-mono text-[#6B7773] block">
-                รหัส: {school.code}
-              </span>
-            )}
-          </div>
+          </span>
         </button>
       </td>
 
-      {/* Contact Info */}
-      <td className="px-6 py-4 text-xs text-[#6B7773] space-y-0.5">
-        {school.contact_email ? (
-          <div className="font-mono text-[#26332F]">{school.contact_email}</div>
-        ) : (
-          <div className="text-gray-400">-</div>
-        )}
-        {school.contact_phone && (
-          <div className="text-[11px] text-[#6B7773]">{school.contact_phone}</div>
-        )}
-      </td>
+      <td className="px-6 py-4 text-[#26332F]">{school.contact_email || <span className="text-[#6B7773]">—</span>}</td>
 
-      {/* Classrooms & Members Count */}
       <td className="px-6 py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-bold text-teal-800">
-            <LuGraduationCap className="h-3 w-3" />
-            <span>{classroomCount} ห้องเรียน</span>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-            <LuUsers className="h-3 w-3" />
-            <span>{memberCount} สมาชิก</span>
-          </span>
-        </div>
+        <SchoolStatusBadge status={school.status} />
       </td>
 
-      {/* Status Badge */}
-      <td className="px-6 py-4">
-        <span
-          className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
-            school.status === "active"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
-              : "bg-gray-100 text-gray-700 border border-gray-300"
-          }`}
-        >
-          {school.status === "active" ? "Active" : "Inactive"}
-        </span>
-      </td>
-
-      {/* Actions */}
-      <td className="px-6 py-4 text-right">
-        <div className="flex items-center justify-end gap-1.5">
-          {/* Detail Button */}
-          <button
-            type="button"
-            onClick={() => onOpenDetailModal && onOpenDetailModal(school)}
-            title="ดูรายละเอียดข้อมูลโรงเรียน"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E5E9E7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#26332F] hover:bg-[#ABD1C6]/20 hover:border-[#ABD1C6] transition shadow-2xs cursor-pointer"
-          >
-            <LuEye className="h-3.5 w-3.5 text-[#004643]" />
-            <span className="hidden sm:inline">ดูข้อมูล</span>
-          </button>
-
-          {/* Edit Button */}
-          {canEditSchool && (
-            <button
-              type="button"
-              onClick={() => onOpenEditModal && onOpenEditModal(school)}
-              title="แก้ไขข้อมูลโรงเรียน"
-              className="inline-flex items-center gap-1 rounded-xl border border-[#E5E9E7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#004643] hover:bg-[#ABD1C6]/30 hover:border-[#ABD1C6] transition shadow-2xs cursor-pointer"
-            >
-              <LuPencil className="h-3.5 w-3.5 text-[#004643]" />
-              <span className="hidden sm:inline">แก้ไข</span>
-            </button>
-          )}
-
-          {/* Delete Button */}
-          {canDeleteSchool && (
-            <button
-              type="button"
-              onClick={() => onOpenDeleteModal && onOpenDeleteModal(school)}
-              title={
-                hasLinkedData
-                  ? "โรงเรียนนี้มีห้องเรียนหรือสมาชิกผูกอยู่ การลบจะถูกตรวจสอบความปลอดภัย"
-                  : "ลบโรงเรียน"
-              }
-              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition shadow-2xs cursor-pointer"
-            >
-              <LuTrash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">ลบ</span>
-            </button>
-          )}
-        </div>
-      </td>
+      {showActions && (
+        <td className="px-6 py-4">
+          <div className="flex items-center justify-end gap-2">
+            {canEditSchool && (
+              <button
+                type="button"
+                onClick={() => onEdit(school)}
+                className="rounded-xl border border-[#E5E9E7] bg-white px-4 py-2 text-xs font-bold text-[#004643] shadow-2xs transition hover:border-[#ABD1C6] hover:bg-[#ABD1C6]/20 cursor-pointer"
+              >
+                แก้ไข
+              </button>
+            )}
+            {canDeleteSchool && (
+              <button
+                type="button"
+                onClick={() => onDelete(school)}
+                title="ลบโรงเรียน"
+                aria-label={`ลบ ${school.name}`}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-transparent text-[#6B7773] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+              >
+                <LuTrash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </td>
+      )}
     </tr>
   );
 }

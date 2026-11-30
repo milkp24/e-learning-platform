@@ -2,39 +2,37 @@ import { LuBuilding } from "react-icons/lu";
 import SchoolTableRow from "./SchoolTableRow";
 
 /**
- * SchoolTable Component
- * Renders table with loading, error, empty state and rows
+ * SchoolTable — ตารางรายชื่อโรงเรียน (โรงเรียน / อีเมลติดต่อ / สถานะ / จัดการ)
  */
 function SchoolTable({
   schools,
   isLoading,
   error,
+  hasFilter,
   onRetry,
   onOpenDetailModal,
-  onOpenEditModal,
-  onOpenDeleteModal,
+  onEdit,
+  onDelete,
   canEditSchool,
   canDeleteSchool,
 }) {
-  if (isLoading) {
+  if (isLoading && !schools.length) {
     return (
-      <div className="py-16 text-center space-y-3">
+      <div className="space-y-3 py-16 text-center">
         <div className="inline-flex h-8 w-8 animate-spin rounded-full border-3 border-[#E5E9E7] border-t-[#ABD1C6]" />
-        <p className="text-xs sm:text-sm font-medium text-[#6B7773]">
-          กำลังโหลดข้อมูลโรงเรียนและสถานศึกษา...
-        </p>
+        <p className="text-sm text-[#6B7773]">กำลังโหลดรายชื่อโรงเรียน...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="py-16 text-center space-y-3 px-4">
+      <div className="space-y-3 px-4 py-16 text-center">
         <p className="text-sm font-bold text-rose-600">{error}</p>
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-xl bg-[#ABD1C6] px-4 py-2 text-xs font-bold text-[#26332F] hover:bg-[#9bc3b7] transition cursor-pointer"
+          className="rounded-xl bg-[#ABD1C6] px-4 py-2 text-xs font-bold text-[#26332F] hover:bg-[#9bc3b7] cursor-pointer"
         >
           ลองใหม่อีกครั้ง
         </button>
@@ -42,28 +40,28 @@ function SchoolTable({
     );
   }
 
-  if (schools.length === 0) {
+  if (!schools.length) {
     return (
-      <div className="py-16 text-center space-y-2">
+      <div className="space-y-2 py-16 text-center">
         <LuBuilding className="mx-auto h-8 w-8 text-[#6B7773]" aria-hidden="true" />
-        <h4 className="text-sm font-bold text-[#26332F]">No data available</h4>
-        <p className="text-xs text-[#6B7773]">
-          ไม่พบข้อมูลโรงเรียนตามเงื่อนไขที่กำหนด
+        <p className="text-sm font-bold text-[#26332F]">
+          {hasFilter ? "ไม่พบโรงเรียนตามเงื่อนไขที่ค้นหา" : "ยังไม่มีโรงเรียนในระบบ"}
         </p>
       </div>
     );
   }
 
+  const showActions = canEditSchool || canDeleteSchool;
+
   return (
-    <div className="overflow-x-auto">
+    <div className={`overflow-x-auto transition-opacity ${isLoading ? "opacity-60" : ""}`}>
       <table className="w-full text-left text-sm text-[#26332F]">
-        <thead className="border-b border-[#E5E9E7] bg-[#FAFAFA] text-xs font-bold uppercase tracking-wider text-[#6B7773]">
+        <thead className="border-b border-[#E5E9E7] bg-[#FAFAFA] text-sm text-[#6B7773]">
           <tr>
-            <th className="px-6 py-4">โรงเรียน / สถานศึกษา</th>
-            <th className="px-6 py-4">ข้อมูลติดต่อ</th>
-            <th className="px-6 py-4">ห้องเรียนและสมาชิก</th>
-            <th className="px-6 py-4">สถานะ</th>
-            <th className="px-6 py-4 text-right">การจัดการ</th>
+            <th className="px-6 py-3.5 font-bold">โรงเรียน</th>
+            <th className="px-6 py-3.5 font-bold">อีเมลติดต่อ</th>
+            <th className="px-6 py-3.5 font-bold">สถานะ</th>
+            {showActions && <th className="px-6 py-3.5 text-right font-bold">จัดการ</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-[#E5E9E7]">
@@ -72,10 +70,11 @@ function SchoolTable({
               key={school.school_id}
               school={school}
               onOpenDetailModal={onOpenDetailModal}
-              onOpenEditModal={onOpenEditModal}
-              onOpenDeleteModal={onOpenDeleteModal}
+              onEdit={onEdit}
+              onDelete={onDelete}
               canEditSchool={canEditSchool}
               canDeleteSchool={canDeleteSchool}
+              showActions={showActions}
             />
           ))}
         </tbody>

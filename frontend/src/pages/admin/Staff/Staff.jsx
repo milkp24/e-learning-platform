@@ -24,14 +24,12 @@ import { notify } from "../../../store/useToastStore";
 
 export default function Staff() {
   const {
-    staffList,
     roles,
-    toggleStaffStatus,
-    deleteStaff,
     getEffectiveStaffPermissions,
   } = usePermissionStore();
 
   const [realStaff, setRealStaff] = useState([]);
+  const [roleCounts, setRoleCounts] = useState(null);
   // FB-18: จำนวนสิทธิ์ทั้งหมด (ใช้ค่าจาก Backend ถ้ามี ไม่ hardcode)
   const [totalPermissions, setTotalPermissions] = useState(getAllPermissionKeys().length);
   const [search, setSearch] = useUrlParam("q", "");
@@ -43,12 +41,14 @@ export default function Staff() {
       const data = await adminService.getStaff();
       if (data && Array.isArray(data.staff)) {
         setRealStaff(data.staff);
+        setRoleCounts(data.role_counts || null);
       }
       if (data && Number.isInteger(data.total_permissions) && data.total_permissions > 0) {
         setTotalPermissions(data.total_permissions);
       }
     } catch (err) {
       console.error("Failed to load real staff:", err);
+      notify.show("error", "โหลดรายชื่อเจ้าหน้าที่ไม่สำเร็จ กรุณากดรีเฟรชหน้าอีกครั้ง");
     }
   }, []);
 
@@ -56,7 +56,14 @@ export default function Staff() {
     loadStaff();
   }, [loadStaff]);
 
-  const activeStaffList = realStaff.length > 0 ? realStaff : staffList;
+  // ข้อ 11: ใช้รายชื่อจริงจากฐานข้อมูลเท่านั้น (ไม่แสดงข้อมูลตัวอย่างระหว่างโหลดหรือเมื่อโหลดไม่สำเร็จ)
+  const activeStaffList = realStaff;
+
+  // ข้อ 11: จำนวนต่อบทบาท (นับตามบทบาทหลัก คนละ 1 ครั้ง) ใช้ค่าจาก Backend เป็นหลัก
+  const countForRole = (roleId) =>
+    roleCounts && Number.isInteger(roleCounts[roleId])
+      ? roleCounts[roleId]
+      : activeStaffList.filter((s) => s.roleId === roleId).length;
 
   // Modals
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -107,12 +114,8 @@ export default function Staff() {
         } เรียบร้อยแล้ว`
       );
       loadStaff();
-    } catch {
-      // Fallback local store if mock id
-      toggleStaffStatus(staff.id);
-      showNotice(
-        `เปลี่ยนสถานะของ ${staff.name} เรียบร้อยแล้ว`
-      );
+    } catch (err) {
+      showNotice(err.response?.data?.message || "เปลี่ยนสถานะไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
     }
   };
 
@@ -126,9 +129,8 @@ export default function Staff() {
         await adminService.deleteUser(staff.id);
         showNotice(`ลบเจ้าหน้าที่ ${staff.name} เรียบร้อยแล้ว`);
         loadStaff();
-      } catch {
-        deleteStaff(staff.id);
-        showNotice(`ลบเจ้าหน้าที่ ${staff.name} เรียบร้อยแล้ว`);
+      } catch (err) {
+        showNotice(err.response?.data?.message || "ลบเจ้าหน้าที่ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
       }
     }
   };
@@ -176,7 +178,7 @@ export default function Staff() {
             เจ้าหน้าที่ทั้งหมด
           </span>
           <div className="text-2xl font-black font-mono text-[#26332F] mt-1">
-            {staffList.length}
+            {activeStaffList.length}
           </div>
           <span className="text-[11px] text-[#6B7773]">คนในระบบ</span>
         </div>
@@ -239,10 +241,10 @@ export default function Staff() {
             onChange={(e) => setRoleFilter(e.target.value)}
             className="rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs text-[#26332F] focus:border-[#ABD1C6] focus:outline-none focus:ring-2 focus:ring-[#ABD1C6]/30 cursor-pointer"
           >
-            <option value="all">ทุกบทบาท ({staffList.length})</option>
-            {roles.map((r) => (
+            <option value="all">ทุกบทบาท ({activeStaffList.length})</option>
+            {roles.filter((r) => ["super_admin", "admin", "instructor"].includes(r.id)).map((r) => (
               <option key={r.id} value={r.id}>
-                {r.name}
+                {r.name} ({countForRole(r.id)})
               </option>
             ))}
           </select>
@@ -424,6 +426,7 @@ export default function Staff() {
         onClose={() => {
           setIsAddOpen(false);
           setStaffToEdit(null);
+          loadStaff();
         }}
         staffToEdit={staffToEdit}
       />
@@ -431,7 +434,10 @@ export default function Staff() {
       {/* Staff Permission Matrix Modal */}
       <StaffPermissionModal
         isOpen={Boolean(staffForPermission)}
-        onClose={() => setStaffForPermission(null)}
+        onClose={() => {
+          setStaffForPermission(null);
+          loadStaff();
+        }}
         staff={staffForPermission}
       />
 

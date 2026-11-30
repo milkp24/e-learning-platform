@@ -92,18 +92,29 @@ export function useDashboardStats() {
       if (backendStats && (backendStats.totalUsers !== undefined || backendStats.userStats || backendStats.courseStats)) {
         const u = backendStats.userStats || backendStats;
         const c = backendStats.courseStats || backendStats;
-        const totalStaff = (backendStats.adminsCount ?? u.totalAdmins ?? 0) + (backendStats.superAdminsCount ?? u.totalSuperAdmins ?? 0);
+        // ข้อ 11: ใช้จำนวนแบบไม่ซ้ำคนจาก Backend (บัญชีที่เป็นทั้ง admin และ super_admin นับครั้งเดียว)
+        // ข้อ 11: ใช้จำนวนตามบทบาทหลัก (คนละ 1 ครั้ง) จาก Backend ผลรวมจึงเท่ากับผู้ใช้ทั้งหมด
+        // และ "เจ้าหน้าที่" = Super Admin + Admin + Instructor นิยามเดียวกับหน้าจัดการเจ้าหน้าที่
+        const primary = backendStats.usersByPrimaryRole || null;
+        const adminsTotal = primary
+          ? (primary.admin || 0) + (primary.super_admin || 0)
+          : backendStats.staffAdminsCount ??
+            (backendStats.adminsCount ?? u.totalAdmins ?? 0) + (backendStats.superAdminsCount ?? u.totalSuperAdmins ?? 0);
+        const studentsTotal = primary ? primary.student || 0 : backendStats.studentsCount ?? u.totalStudents ?? 0;
+        const instructorsTotal = primary ? primary.instructor || 0 : backendStats.instructorsCount ?? u.totalInstructors ?? 0;
+        const totalStaff = backendStats.staffCount ?? adminsTotal + instructorsTotal;
 
         setStats({
           totalUsers: backendStats.totalUsers ?? u.totalUsers ?? 0,
-          studentsCount: backendStats.studentsCount ?? u.totalStudents ?? 0,
-          instructorsCount: backendStats.instructorsCount ?? u.totalInstructors ?? 0,
-          adminsCount: totalStaff,
+          studentsCount: studentsTotal,
+          instructorsCount: instructorsTotal,
+          adminsCount: adminsTotal,
+          noRoleCount: primary ? primary.none || 0 : 0,
           totalStaff: totalStaff,
           usersByRole: u.usersByRole || [
-            { role: "Student", label: "นักเรียน", count: backendStats.studentsCount ?? u.totalStudents ?? 0, color: "#ABD1C6" },
-            { role: "Instructor", label: "ผู้สอน", count: backendStats.instructorsCount ?? u.totalInstructors ?? 0, color: "#64748B" },
-            { role: "Admin", label: "ผู้ดูแลระบบ", count: totalStaff, color: "#004643" },
+            { role: "Student", label: "นักเรียน", count: studentsTotal, color: "#ABD1C6" },
+            { role: "Instructor", label: "ผู้สอน", count: instructorsTotal, color: "#64748B" },
+            { role: "Admin", label: "ผู้ดูแลระบบ", count: adminsTotal, color: "#004643" },
           ],
           totalCourses: backendStats.totalCourses ?? c.totalCourses ?? 0,
           publishedCourses: backendStats.publishedCourses ?? c.activeCourses ?? 0,
@@ -167,17 +178,15 @@ export function useDashboardStats() {
       }
 
       // --- Domain 1: Users Calculations ---
-      const studentsCount = usersList.filter((u) =>
-        u.roles?.some((r) => String(r).toLowerCase() === "student")
-      ).length;
-
-      const instructorsCount = usersList.filter((u) =>
-        u.roles?.some((r) => String(r).toLowerCase() === "instructor")
-      ).length;
-
-      const adminsCount = usersList.filter((u) =>
-        u.roles?.some((r) => String(r).toLowerCase() === "admin")
-      ).length;
+      // ข้อ 11: นับตามบทบาทหลัก (super_admin > admin > instructor > student) คนละ 1 ครั้ง
+      const primaryRoleOf = (u) => {
+        const rs = (u.roles || []).map((r) => String(r).toLowerCase());
+        return ["super_admin", "admin", "instructor", "student"].find((r) => rs.includes(r)) || "none";
+      };
+      const studentsCount = usersList.filter((u) => primaryRoleOf(u) === "student").length;
+      const instructorsCount = usersList.filter((u) => primaryRoleOf(u) === "instructor").length;
+      const adminsCount = usersList.filter((u) => ["admin", "super_admin"].includes(primaryRoleOf(u))).length;
+      const noRoleCount = usersList.filter((u) => primaryRoleOf(u) === "none").length;
 
       const usersByRole = [
         { role: "Student", label: "นักเรียน", count: studentsCount, color: "#ABD1C6" },
@@ -231,6 +240,8 @@ export function useDashboardStats() {
         studentsCount,
         instructorsCount,
         adminsCount,
+        noRoleCount,
+        totalStaff: adminsCount + instructorsCount,
         usersByRole,
 
         // 2. Courses

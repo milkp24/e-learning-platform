@@ -6,9 +6,11 @@ import {
   LuLayers,
   LuFileText,
   LuEye,
+  LuShieldCheck,
 } from "react-icons/lu";
 import { getCourseStatus } from "../../../../features/courses/utils/courseStatus";
 import CourseManageActions from "../../../../features/courses/components/CourseManageActions";
+import { getCourseIcon } from "../../../../features/courses/utils/courseIcons";
 import ReviewNote from "../../../../features/courses/components/ReviewNote";
 
 /**
@@ -33,6 +35,7 @@ function CourseContentHeader({
   isPublishing = false,
 }) {
   const status = course?.status ? getCourseStatus(course.status) : null;
+  const CourseIcon = getCourseIcon(course?.icon);
 
   return (
     <>
@@ -47,6 +50,11 @@ function CourseContentHeader({
           >
             <LuArrowLeft className="h-4 w-4" />
           </button>
+          {course && (
+            <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#004643] text-white sm:flex">
+              <CourseIcon className="h-5 w-5" aria-hidden="true" />
+            </span>
+          )}
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded-md bg-[#004643] px-2 py-0.5 text-[10px] font-bold text-[#ABD1C6] uppercase">
@@ -88,6 +96,14 @@ function CourseContentHeader({
               variant="row"
             />
           )}
+          <Link
+            to={`/classrooms/${classroomId}/access`}
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E5E9E7] bg-white px-3 text-xs font-bold text-[#26332F] hover:bg-gray-100 transition shadow-2xs"
+            title="กำหนดโรงเรียน ระดับชั้น และผู้เรียนรายคนที่เข้าคอร์สนี้ได้"
+          >
+            <LuShieldCheck className="h-4 w-4" />
+            <span>สิทธิ์และผู้เรียน</span>
+          </Link>
           <Link
             to={`/classrooms/${classroomId}?preview=student`}
             className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#004643] bg-white px-3 text-xs font-bold text-[#004643] hover:bg-[#004643]/10 transition shadow-2xs"

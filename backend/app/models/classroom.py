@@ -88,6 +88,13 @@ class CourseCategory(db.Model):
         }
 
 
+# ไอคอนคอร์สที่เลือกได้ (ต้องตรงกับ frontend/src/features/courses/utils/courseIcons.js)
+COURSE_ICONS = (
+    "code", "book", "calculator", "flask", "globe", "languages",
+    "palette", "music", "cpu", "leaf", "landmark", "dumbbell",
+)
+
+
 class Classroom(db.Model):
     """
     โมเดล Course / Classroom (คอร์สเรียน)
@@ -126,6 +133,11 @@ class Classroom(db.Model):
         db.String(512),
         nullable=True
     )
+    # ไอคอนของคอร์สที่แสดงบนหัวการ์ด/หน้าคอร์ส: ค่าที่ใช้ได้ดู COURSE_ICONS (None = ไอคอนเริ่มต้น)
+    icon = db.Column(
+        db.String(30),
+        nullable=True
+    )
     # สถานะคอร์ส: ค่าที่ใช้ได้ดู COURSE_STATUSES ด้านบนของไฟล์
     # คอร์สใหม่เริ่มเป็นฉบับร่าง ต้องกดเผยแพร่ก่อนผู้เรียนจึงจะเห็น
     status = db.Column(
@@ -146,6 +158,17 @@ class Classroom(db.Model):
         default=COURSE_VISIBILITY_PUBLIC,
         server_default=COURSE_VISIBILITY_PUBLIC,
     )
+    # Phase 2: สิทธิ์ตามโรงเรียน (ดู app/models/course_access.py)
+    #   all      = ทุกโรงเรียน (ค่าเริ่มต้น คอร์สเดิมทำงานเหมือนเดิม)
+    #   selected = เฉพาะโรงเรียนใน course_school_access
+    school_access_mode = db.Column(
+        db.String(20),
+        nullable=False,
+        default="all",
+        server_default="all",
+    )
+    # ระดับชั้นที่เข้าได้เมื่อ school_access_mode = all (None = ทุกชั้นปี)
+    all_grades = db.Column(db.JSON, nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -213,9 +236,11 @@ class Classroom(db.Model):
             "title": self.title,
             "description": self.description,
             "thumbnail_url": self.thumbnail_url,
+            "icon": self.icon,
             "status": self.status,
             "review_note": self.review_note,
             "visibility": self.visibility or COURSE_VISIBILITY_PUBLIC,
+            "school_access_mode": self.school_access_mode or "all",
             "member_count": len(self.members),
             "lesson_count": len(self.lessons),
             "chapter_count": len(self.chapters) if self.chapters else len(self.lessons),

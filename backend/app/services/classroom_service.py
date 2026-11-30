@@ -6,9 +6,9 @@ from app.models.user import User
 from app.models.role import Role
 from app.models.admin import AuditLog, Notification
 from app.models.classroom import (
-    Classroom, ClassroomMember, Lesson, Chapter, Episode, Content, Media, Journal,
+    Classroom, ClassroomMember, CourseCategory, Lesson, Chapter, Episode, Content, Media, Journal,
     COURSE_STATUSES, COURSE_STATUS_ALIASES, COURSE_STATUS_ACTIVE, COURSE_STATUS_DRAFT,
-    COURSE_STATUS_PENDING, COURSE_STATUS_ARCHIVED,
+    COURSE_STATUS_PENDING, COURSE_STATUS_ARCHIVED, COURSE_ICONS,
     COURSE_VISIBILITIES, COURSE_VISIBILITY_PUBLIC, COURSE_VISIBILITY_MEMBERS, COURSE_VISIBILITY_HIDDEN,
 )
 
@@ -28,6 +28,7 @@ from app.models.virtuallab import LabAssignment
 from app.models.ai import AICodeRequest
 from app.utils.validators import validate_title, clean_optional_text
 from app.services.media_service import MediaService, MediaServiceError
+from app.services.course_access_service import CourseAccessService, CourseAccessError
 
 
 class ClassroomServiceError(Exception):
@@ -71,6 +72,11 @@ class ClassroomService:
         """
         if not classroom:
             return False
+        if cls.can_manage_classroom(classroom, user):
+            return True
+        # Phase 2: สิทธิ์ตามโรงเรียน / ระดับชั้น / รายบุคคล (ผู้ถูกยกเว้นเข้าไม่ได้แม้ลงทะเบียนไว้)
+        if not CourseAccessService.has_school_access(classroom, user):
+            return False
         if classroom.status == COURSE_STATUS_ACTIVE:
             visibility = classroom.visibility or COURSE_VISIBILITY_PUBLIC
             if visibility == COURSE_VISIBILITY_PUBLIC:
@@ -80,6 +86,16 @@ class ClassroomService:
         if cls.can_manage_classroom(classroom, user):
             return True
         return bool(user and classroom.has_member(user.user_id))
+
+    @staticmethod
+    def clean_icon(raw):
+        """ไอคอนคอร์ส: ว่าง = ใช้ไอคอนเริ่มต้น, ต้องเป็นค่าใน COURSE_ICONS"""
+        if raw is None or str(raw).strip() == "":
+            return None
+        icon = str(raw).strip().lower()
+        if icon not in COURSE_ICONS:
+            raise ClassroomServiceError("ไอคอนคอร์สไม่ถูกต้อง", 400, "Validation Error")
+        return icon
 
     @staticmethod
     def normalize_visibility(raw) -> str:
@@ -346,6 +362,13 @@ class ClassroomService:
             query = query.filter(Classroom.status == cls.normalize_status(status_filter))
 
         classrooms = query.order_by(Classroom.created_at.desc()).all()
+        if not is_admin:
+            # Phase 2: ซ่อนคอร์สที่จำกัดโรงเรียน/ชั้นปี ซึ่งผู้ใช้ไม่มีสิทธิ์ (คอร์สของตัวเองเห็นเสมอ)
+            classrooms = [
+                c for c in classrooms
+                if (current_user and str(c.instructor_id) == str(current_user.user_id))
+                or CourseAccessService.has_school_access(c, current_user)
+            ]
 
         enrolled_classroom_ids = set()
         if current_user:
@@ -400,6 +423,53 @@ class ClassroomService:
             "classrooms": enrolled_courses
         }
 
+    # =================================================================
+    # หมวดหมู่คอร์ส (course_categories)
+    # =================================================================
+    CATEGORY_NAME_MAX = 100
+
+    @staticmethod
+    def list_categories() -> dict:
+        """รายการหมวดหมู่ทั้งหมด เรียงตามชื่อ (ใช้ในฟอร์มคอร์สและตัวกรอง)"""
+        cats = CourseCategory.query.order_by(func.lower(CourseCategory.name)).all()
+        return {"categories": [c.to_dict() for c in cats]}
+
+    @classmethod
+    def resolve_category(cls, data: dict):
+        """
+        แปลงข้อมูลหมวดหมู่จากฟอร์มเป็น category_id
+        - category_name: เลือกหมวดเดิมหรือพิมพ์ชื่อใหม่ ถ้ายังไม่มีจะสร้างให้ (ไม่สนตัวพิมพ์เล็ก/ใหญ่)
+        - category_id:   เลือกจากหมวดที่มีอยู่
+        - ค่าว่าง / None: ไม่ระบุหมวดหมู่
+        """
+        if "category_name" in data:
+            raw = data.get("category_name")
+            name = " ".join(str(raw).split()) if raw is not None else ""
+            if not name:
+                return None
+            if len(name) > cls.CATEGORY_NAME_MAX:
+                raise ClassroomServiceError(
+                    f"ชื่อหมวดหมู่ยาวได้ไม่เกิน {cls.CATEGORY_NAME_MAX} ตัวอักษร", 400, "Validation Error"
+                )
+            existing = CourseCategory.query.filter(func.lower(CourseCategory.name) == name.lower()).first()
+            if existing:
+                return existing.category_id
+            category = CourseCategory(name=name)
+            db.session.add(category)
+            db.session.flush()
+            return category.category_id
+
+        raw_id = data.get("category_id")
+        if not raw_id:
+            return None
+        try:
+            cat_uuid = uuid.UUID(str(raw_id))
+        except (ValueError, TypeError):
+            raise ClassroomServiceError("Invalid category_id format.", 400, "Bad Request")
+        if not db.session.get(CourseCategory, cat_uuid):
+            raise ClassroomServiceError("ไม่พบหมวดหมู่ที่เลือก", 404, "Not Found")
+        return cat_uuid
+
     @staticmethod
     def ensure_unique_title(title: str, instructor_id, exclude_id=None) -> None:
         """ข้อ 37: ชื่อคอร์สห้ามซ้ำกับคอร์สอื่นของผู้สอนคนเดียวกัน (ไม่สนตัวพิมพ์เล็ก/ใหญ่ ไม่นับคอร์สที่เก็บถาวร)"""
@@ -437,6 +507,7 @@ class ClassroomService:
         if not ok:
             raise ClassroomServiceError(desc_err, 400, "Validation Error")
         thumbnail_url = cls.clean_thumbnail(data.get("thumbnail_url"))
+        icon = cls.clean_icon(data.get("icon"))
         # คอร์สใหม่เริ่มเป็นฉบับร่างเสมอ ถ้าขอสถานะอื่นจะเปลี่ยนผ่าน apply_status_change
         # (ผู้ไม่มีสิทธิ์ courses.publish ที่ขอเผยแพร่ จะกลายเป็นรอตรวจสอบ)
         requested_status = cls.normalize_status(data.get("status") or COURSE_STATUS_DRAFT)
@@ -454,11 +525,17 @@ class ClassroomService:
         # ข้อ 37: ผู้สอนคนเดียวกันห้ามมีคอร์สชื่อซ้ำ (ไม่นับคอร์สที่เก็บถาวรแล้ว)
         cls.ensure_unique_title(title, instructor_id)
 
+        category_id = None
+        if "category_name" in data or "category_id" in data:
+            category_id = cls.resolve_category(data)
+
         new_classroom = Classroom(
             instructor_id=instructor_id,
             title=title.strip(),
             description=description,
             thumbnail_url=thumbnail_url,
+            icon=icon,
+            category_id=category_id,
             visibility=cls.normalize_visibility(data.get("visibility") or COURSE_VISIBILITY_PUBLIC),
             status=COURSE_STATUS_DRAFT
         )
@@ -466,6 +543,8 @@ class ClassroomService:
         try:
             db.session.add(new_classroom)
             db.session.flush()
+            if data.get("school_access") is not None:
+                CourseAccessService.apply_access(new_classroom, data.get("school_access"))
             message = "สร้างคอร์สเป็นฉบับร่างแล้ว"
             if requested_status != COURSE_STATUS_DRAFT:
                 message = cls.apply_status_change(new_classroom, user, requested_status)
@@ -473,12 +552,16 @@ class ClassroomService:
         except ClassroomServiceError:
             db.session.rollback()
             raise
+        except CourseAccessError as e:
+            db.session.rollback()
+            raise ClassroomServiceError(e.message, e.status_code, e.error)
         except Exception:
             db.session.rollback()
             raise ClassroomServiceError("Failed to create classroom.", 500, "Internal Server Error")
 
         c_dict = new_classroom.to_dict(include_lessons=True)
         c_dict.update(cls.course_capabilities(new_classroom, user))
+        c_dict["school_access"] = CourseAccessService.get_access(new_classroom)
         return {"message": message, "classroom": c_dict, "course": c_dict}, 201
 
     @classmethod
@@ -507,6 +590,8 @@ class ClassroomService:
             is_owner = (str(classroom.instructor_id) == str(current_user.user_id)) or current_user.has_role("admin")
 
         c_dict = classroom.to_dict(include_members=is_owner, include_lessons=True)
+        if cls.can_manage_classroom(classroom, current_user):
+            c_dict["school_access"] = CourseAccessService.get_access(classroom)
         c_dict["is_enrolled"] = is_enrolled
         c_dict["is_owner"] = is_owner
         c_dict.update(cls.course_capabilities(classroom, current_user))
@@ -556,8 +641,21 @@ class ClassroomService:
         if "thumbnail_url" in data:
             classroom.thumbnail_url = cls.clean_thumbnail(data.get("thumbnail_url"))
 
+        if "icon" in data:
+            classroom.icon = cls.clean_icon(data.get("icon"))
+
         if "visibility" in data:
             classroom.visibility = cls.normalize_visibility(data.get("visibility"))
+
+        if data.get("school_access") is not None:
+            try:
+                CourseAccessService.apply_access(classroom, data.get("school_access"))
+            except CourseAccessError as e:
+                db.session.rollback()
+                raise ClassroomServiceError(e.message, e.status_code, e.error)
+
+        if "category_name" in data or "category_id" in data:
+            classroom.category_id = cls.resolve_category(data)
 
         message = "Classroom updated successfully."
         if "status" in data:
@@ -779,6 +877,12 @@ class ClassroomService:
                 "คอร์สนี้เปิดเฉพาะผู้เรียนที่ได้รับเชิญ กรุณาติดต่อผู้สอนเพื่อขอเข้าร่วม", 403, "Forbidden"
             )
 
+        # Phase 2: ลงทะเบียนเองได้เฉพาะโรงเรียน/ระดับชั้นที่คอร์สเปิด หรือผู้ที่ถูกเพิ่มรายคน
+        if not CourseAccessService.has_school_access(classroom, user):
+            raise ClassroomServiceError(
+                "คอร์สนี้เปิดเฉพาะโรงเรียนหรือระดับชั้นที่กำหนด กรุณาติดต่อผู้สอนเพื่อขอเข้าร่วม", 403, "Forbidden"
+            )
+
         if user.has_role("instructor") or user.has_role("admin") or not user.has_role("student"):
             raise ClassroomServiceError(
                 "Access denied: only students can join classrooms. Instructors and Admins already have direct access.",
@@ -840,6 +944,12 @@ class ClassroomService:
 
         if classroom.has_member(target_user.user_id):
             raise ClassroomServiceError("User is already a member of this classroom.", 409, "Conflict")
+
+        # ผู้สอนเพิ่มเข้าคอร์สเอง = ให้สิทธิ์ ถ้าเคยถูกยกเว้นไว้ให้ยกเลิกการยกเว้น
+        from app.models.course_access import CourseUserOverride, OVERRIDE_EXCLUDE
+        excluded = db.session.get(CourseUserOverride, (classroom.classroom_id, target_user.user_id))
+        if excluded and excluded.type == OVERRIDE_EXCLUDE:
+            db.session.delete(excluded)
 
         member = ClassroomMember(classroom=classroom, user=target_user, status="enrolled")
         try:

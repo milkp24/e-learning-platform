@@ -138,7 +138,8 @@ function Sidebar({
                       ? isActive(item.path, item.hash)
                       : effectiveRole === "admin"
                       ? isCurrentActive(item.path) ||
-                        (item.altPath ? isCurrentActive(item.altPath) : false)
+                        (item.altPath ? isCurrentActive(item.altPath) : false) ||
+                        (item.matchPrefix ? location.pathname.startsWith(`${item.path}/`) : false)
                       : isActive(item.path);
 
                   const itemKey =

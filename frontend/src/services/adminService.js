@@ -93,6 +93,12 @@ export const adminService = {
     return response.data;
   },
 
+  // ข้อ 11: บันทึกสิทธิ์เฉพาะบุคคลของเจ้าหน้าที่ (PUT /api/v1/admin/staff/:id/permissions)
+  async updateStaffPermissions(userId, overrides) {
+    const response = await api.put(`/admin/staff/${userId}/permissions`, { overrides });
+    return response.data;
+  },
+
   // ดึงข้อมูลความปลอดภัยจริง (GET /api/v1/admin/security/overview)
   async getSecurityOverview() {
     const response = await api.get("/admin/security/overview");
@@ -215,6 +221,20 @@ export const adminService = {
   // ลบห้องเรียน (DELETE /api/v1/admin/schools/:schoolId/classrooms/:classroomId)
   async deleteSchoolClassroom(schoolId, classroomId) {
     const response = await api.delete(`/admin/schools/${schoolId}/classrooms/${classroomId}`);
+    return response.data;
+  },
+
+  // นำเข้าสมาชิกจาก CSV (POST /api/v1/admin/schools/:id/members/import)
+  // data = { rows: [{ email, role, classroom }], dry_run } — dry_run=true ตรวจอย่างเดียว
+  async importSchoolMembers(schoolId, data) {
+    const response = await api.post(`/admin/schools/${schoolId}/members/import`, data);
+    return response.data;
+  },
+
+  // กำหนดห้องเรียนของสมาชิก (PUT /api/v1/admin/schools/:schoolId/members/:membershipId/classrooms)
+  // data = { classroom_ids: [...] } แทนที่ทั้งชุด, [] = ไม่อยู่ห้องใด
+  async setSchoolMemberClassrooms(schoolId, membershipId, data) {
+    const response = await api.put(`/admin/schools/${schoolId}/members/${membershipId}/classrooms`, data);
     return response.data;
   },
 

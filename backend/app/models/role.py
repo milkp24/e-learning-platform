@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy.dialects.postgresql import UUID
 from app.extensions import db
 
@@ -152,6 +153,60 @@ class UserRole(db.Model):
             "role_id": str(self.role_id)
         }
 
+
+
+class UserPermissionOverride(db.Model):
+    """สิทธิ์เฉพาะบุคคล (ข้อ 11): ให้หรือถอนสิทธิ์รายคน ทับสิทธิ์ที่ได้จากบทบาท
+
+    granted=True  -> ให้สิทธิ์เพิ่มจากบทบาท
+    granted=False -> ถอนสิทธิ์ที่บทบาทให้มา
+    """
+
+    __tablename__ = "user_permission_overrides"
+
+    override_id = db.Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4
+    )
+    user_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    permission_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("permissions.permission_id", ondelete="CASCADE"),
+        nullable=False
+    )
+    granted = db.Column(db.Boolean, nullable=False)
+    updated_by = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("users.user_id", ondelete="SET NULL"),
+        nullable=True
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc)
+    )
+
+    permission = db.relationship("Permission", lazy="joined")
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "permission_id", name="uq_user_permission_override"),
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "override_id": str(self.override_id),
+            "user_id": str(self.user_id),
+            "permission_name": self.permission.permission_name if self.permission else None,
+            "granted": self.granted,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
 
 CANONICAL_PERMISSIONS = [
     # 1. users (7)
