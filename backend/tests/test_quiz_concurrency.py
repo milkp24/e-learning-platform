@@ -466,7 +466,7 @@ class TestQuizConcurrencySuite(unittest.TestCase):
         self.assertEqual(status_codes, [409] * num_threads, f"Expected all 409, got: {status_codes}")
 
         for _, body in results:
-            self.assertIn("already been submitted", body.get("message", ""))
+            self.assertIn("ส่งคำตอบรอบนี้ไปแล้ว", body.get("message", ""))
 
     # =================================================================
     # Test 06: Expired Attempt Submit (5 threads)
@@ -599,7 +599,7 @@ class TestQuizConcurrencySuite(unittest.TestCase):
 
         self.assertEqual(res.status_code, 400)
         body = res.get_json()
-        self.assertIn("Missing attempt_id", body.get("message", ""))
+        self.assertIn("ไม่พบรอบการทำ", body.get("message", ""))
 
         # Verify NO new attempt was created in database
         final_attempt_count = QuizAttempt.query.filter_by(

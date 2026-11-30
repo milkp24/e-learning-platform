@@ -51,6 +51,9 @@ import CourseCreate from "../../pages/shared/CourseCreate";
 import Profile from "../../pages/shared/Profile";
 import InfoPage from "../../pages/shared/InfoPage";
 
+// Phase 2: แบบทดสอบ (Module 8.2–8.4)
+import TakeExam from "../../pages/student/Exam/TakeExam";
+
 /**
  * AppRoutes Component
  * Centralized declarative routing table for the application.
@@ -83,6 +86,7 @@ function AppRoutes() {
       <Route element={<ProtectedRoute allowedRoles={["instructor", "admin", "super_admin"]} />}>
         <Route element={<InstructorLayout />}>
           <Route path="/instructor/home" element={<InstructorHome />} />
+          <Route path="/instructor/quizzes" element={<AdminQuizzes />} />
         </Route>
       </Route>
 
@@ -149,6 +153,11 @@ function AppRoutes() {
             path="/classrooms/:classroomId/lessons/:lessonId"
             element={<LessonDetail />}
           />
+          <Route
+            path="/classrooms/:classroomId/quizzes/:quizId"
+            element={<TakeExam />}
+          />
+          <Route path="/quizzes/:quizId" element={<TakeExam />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

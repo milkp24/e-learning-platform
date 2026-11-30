@@ -31,7 +31,7 @@ def test_journal_domain():
         instructor = User.query.filter(User.roles.any(Role.role_name == "instructor")).first()
         
         # Get or create two distinct students for IDOR testing
-        students = User.query.filter(User.roles.any(Role.role_name == "student")).limit(2).all()
+        students = User.query.filter(User.roles.any(Role.role_name == "student"), User.status == "active").order_by(User.email).limit(2).all()
         student_a = students[0]
         student_b = students[1] if len(students) > 1 else None
 

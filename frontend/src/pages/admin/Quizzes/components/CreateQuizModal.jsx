@@ -1,0 +1,185 @@
+import { useState } from "react";
+import { LuX } from "react-icons/lu";
+import LessonSelect from "./LessonSelect";
+
+/**
+ * CreateQuizModal Component
+ * ป๊อปอัปสำหรับสร้างแบบทดสอบใหม่
+ * รองรับการกำหนด: ชื่อ, คอร์ส, เกณฑ์คะแนนผ่าน, จำนวนครั้งที่ทำได้, ระยะเวลา
+ * ปฏิบัติตาม Jade Design System
+ */
+function CreateQuizModal({
+  isOpen,
+  onClose,
+  courses = [],
+  onSubmit,
+  loading = false,
+}) {
+  const [title, setTitle] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [lessonId, setLessonId] = useState("");
+  const [description, setDescription] = useState("");
+  const [passingScore, setPassingScore] = useState(70);
+  const [maxAttempts, setMaxAttempts] = useState("");
+  const [timeLimit, setTimeLimit] = useState("");
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!title.trim() || !courseId) return;
+
+    onSubmit({
+      title: title.trim(),
+      course_id: courseId,
+      lesson_id: lessonId || null,
+      description: description.trim() || null,
+      passing_score: Number(passingScore) || 70,
+      max_attempts: maxAttempts ? Number(maxAttempts) : null,
+      time_limit_minutes: timeLimit ? Number(timeLimit) : null,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+      <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E5E9E7] mb-4">
+          <h2 className="text-lg sm:text-xl font-bold text-[#26332F]">
+            สร้างแบบทดสอบใหม่
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-[#6B7773] hover:text-[#26332F] hover:bg-[#FAFAFA] transition cursor-pointer"
+          >
+            <LuX className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* ชื่อแบบทดสอบ */}
+          <div>
+            <label className="block text-xs font-bold text-[#26332F] mb-1">
+              ชื่อแบบทดสอบ *
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="เช่น แบบทดสอบวัดความรู้พื้นฐาน Python"
+              className="w-full rounded-xl border border-[#E5E9E7] px-4 py-2.5 text-sm outline-none focus:border-[#ABD1C6]"
+            />
+          </div>
+
+          {/* เลือกคอร์สเรียน */}
+          <div>
+            <label className="block text-xs font-bold text-[#26332F] mb-1">
+              คอร์สเรียนที่สังกัด *
+            </label>
+            <select
+              required
+              value={courseId}
+              onChange={(e) => {
+                setCourseId(e.target.value);
+                setLessonId("");
+              }}
+              className="w-full rounded-xl border border-[#E5E9E7] px-4 py-2.5 text-sm outline-none focus:border-[#ABD1C6] cursor-pointer bg-white"
+            >
+              <option value="">-- กรุณาเลือกคอร์สเรียน --</option>
+              {courses.map((c) => (
+                <option key={c.classroom_id || c.id} value={c.classroom_id || c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* ผูกกับบทเรียน (แบบทดสอบท้ายบท) */}
+          <LessonSelect courseId={courseId} value={lessonId} onChange={setLessonId} />
+
+          {/* คำอธิบาย */}
+          <div>
+            <label className="block text-xs font-bold text-[#26332F] mb-1">
+              คำอธิบายแบบทดสอบ
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="ระบุวัตถุประสงค์และข้อกำหนดเบื้องต้นของการสอบ..."
+              className="w-full rounded-xl border border-[#E5E9E7] px-4 py-2.5 text-sm outline-none focus:border-[#ABD1C6]"
+            />
+          </div>
+
+          {/* เกณฑ์คะแนนผ่าน & จำนวนครั้ง */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[#26332F] mb-1">
+                เกณฑ์ผ่าน (%) *
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                required
+                value={passingScore}
+                onChange={(e) => setPassingScore(e.target.value)}
+                placeholder="70"
+                className="w-full rounded-xl border border-[#E5E9E7] px-3 py-2 text-sm outline-none focus:border-[#ABD1C6]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#26332F] mb-1">
+                จำนวนครั้งที่ทำได้
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={maxAttempts}
+                onChange={(e) => setMaxAttempts(e.target.value)}
+                placeholder="ไม่จำกัด"
+                className="w-full rounded-xl border border-[#E5E9E7] px-3 py-2 text-sm outline-none focus:border-[#ABD1C6]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#26332F] mb-1">
+                เวลาสอบ (นาที)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={timeLimit}
+                onChange={(e) => setTimeLimit(e.target.value)}
+                placeholder="ไม่จำกัด"
+                className="w-full rounded-xl border border-[#E5E9E7] px-3 py-2 text-sm outline-none focus:border-[#ABD1C6]"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-[#E5E9E7]">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6B7773] hover:bg-[#FAFAFA] transition cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={loading || !title.trim() || !courseId}
+              className="rounded-xl bg-[#ABD1C6] px-5 py-2.5 text-sm font-bold text-[#26332F] hover:bg-[#9bc3b7] disabled:opacity-50 transition cursor-pointer shadow-2xs"
+            >
+              {loading ? "กำลังสร้าง..." : "สร้างแบบทดสอบ"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default CreateQuizModal;

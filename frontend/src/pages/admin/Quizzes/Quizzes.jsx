@@ -1,104 +1,217 @@
-import { useState } from "react";
-import { LuTriangleAlert as LuAlertTriangle } from "react-icons/lu";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import QuizzesHeader from "./components/QuizzesHeader";
 import QuizzesMetricsSection from "./components/QuizzesMetricsSection";
 import QuizzesFilters from "./components/QuizzesFilters";
 import QuizzesTable from "./components/QuizzesTable";
+import CreateQuizModal from "./components/CreateQuizModal";
+import EditQuizModal from "./components/EditQuizModal";
+import ManageQuestionsModal from "./components/ManageQuestionsModal";
+import QuizAttemptsModal from "./components/QuizAttemptsModal";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
+import quizService from "../../../features/quizzes/services/quizService";
+import { classroomService } from "../../../services/classroomService";
+import { notify } from "../../../store/useToastStore";
 
 /**
- * Quizzes Page Component (Admin Quiz & Assessment Management)
+ * Quizzes Page Component (Quiz & Assessment Management)
+ * รองรับการจัดการข้อสอบสำหรับผู้สอน (Instructor) และแอดมิน (Admin)
+ * เชื่อมต่อกับ Backend API จริง (Module 8 & Examination Engine)
  * Follows the Jade Design System (#ABD1C6, #26332F, #6B7773, #FAFAFA, #E5E9E7)
- * 
- * สถานะทางสถาปัตยกรรม (Architecture Status): LIMITATION
- * ข้อจำกัดของระบบ: ปัจจุบันระบบ Backend ยังไม่มี API Endpoint และ Database Schema สำหรับจัดการแบบทดสอบส่วนกลาง (Quizzes Management)
- * ข้อมูลที่แสดงในหน้านี้เป็น Mock Data สำหรับการแสดงผลเลย์เอาต์ UI เท่านั้น ไม่มีการบันทึกลงฐานข้อมูลจริง
  */
 function Quizzes() {
+  const navigate = useNavigate();
+  const [quizzes, setQuizzes] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const sampleQuizzes = [
-    {
-      id: "quiz-01",
-      title: "Python Fundamentals & Data Structures Quiz",
-      course: "Python Programming Masterclass",
-      questionsCount: 15,
-      passScore: 80,
-      durationMinutes: 30,
-      status: "active",
-      attempts: 324,
-    },
-    {
-      id: "quiz-02",
-      title: "React Component Lifecycle & Hooks Evaluation",
-      course: "Full-Stack Web Development",
-      questionsCount: 20,
-      passScore: 80,
-      durationMinutes: 45,
-      status: "active",
-      attempts: 218,
-    },
-    {
-      id: "quiz-03",
-      title: "Database Design & PostgreSQL Indexing",
-      course: "Backend Architecture & Databases",
-      questionsCount: 12,
-      passScore: 75,
-      durationMinutes: 25,
-      status: "active",
-      attempts: 145,
-    },
-    {
-      id: "quiz-04",
-      title: "API Security & JWT Token Lifecycle",
-      course: "Cloud & Cybersecurity Essentials",
-      questionsCount: 10,
-      passScore: 85,
-      durationMinutes: 20,
-      status: "draft",
-      attempts: 0,
-    },
-  ];
+  // Modals state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
-  const filtered = sampleQuizzes.filter(
-    (q) =>
-      q.title.toLowerCase().includes(search.toLowerCase()) ||
-      q.course.toLowerCase().includes(search.toLowerCase())
-  );
+  const [editingQuiz, setEditingQuiz] = useState(null);
+  const [isUpdating, setIsUpdating] = useState(false);
 
-  const handleCreateQuiz = () => {
-    alert("ข้อจำกัดระบบ (LIMITATION): ฟีเจอร์สร้างแบบทดสอบส่วนกลางยังไม่มี Backend API รองรับในเวอร์ชันปัจจุบัน");
+  const [deletingQuiz, setDeletingQuiz] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [manageQuestionsQuiz, setManageQuestionsQuiz] = useState(null);
+  const [viewAttemptsQuiz, setViewAttemptsQuiz] = useState(null);
+
+  // ดึงรายการแบบทดสอบและคอร์สเรียนทั้งหมด
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [quizData, classroomData] = await Promise.all([
+        quizService.getQuizzes(),
+        classroomService.getClassrooms().catch(() => ({ classrooms: [] })),
+      ]);
+      setQuizzes(quizData.quizzes || []);
+      // แสดงเฉพาะคอร์สที่ผู้ใช้จัดการได้ (อาจารย์เห็นเฉพาะคอร์สของตัวเอง)
+      setCourses((classroomData.classrooms || []).filter((c) => c.can_manage));
+    } catch (err) {
+      setError(err.response?.data?.message || "ไม่สามารถโหลดข้อมูลแบบทดสอบได้");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // กรองตามการค้นหา
+  const filteredQuizzes = quizzes.filter((q) => {
+    const titleMatch = (q.title || "").toLowerCase().includes(search.toLowerCase());
+    const courseMatch = (q.course_title || q.course || "").toLowerCase().includes(search.toLowerCase());
+    return titleMatch || courseMatch;
+  });
+
+  // คำนวณสถิติภาพรวม
+  const totalQuizzes = quizzes.length;
+  const totalQuestions = quizzes.reduce((acc, q) => acc + (q.questions_count || 0), 0);
+  const avgPassingScore =
+    quizzes.length > 0
+      ? quizzes.reduce((acc, q) => acc + Number(q.condition?.passing_score ?? 70), 0) / quizzes.length
+      : 70;
+  const activeCoursesCount = new Set(quizzes.map((q) => q.course_id).filter(Boolean)).size;
+
+  // 1. สร้างแบบทดสอบ
+  const handleCreateQuiz = async (formData) => {
+    setIsCreating(true);
+    try {
+      await quizService.createQuiz(formData);
+      setIsCreateModalOpen(false);
+      await loadData();
+    } catch (err) {
+      notify.error(err.response?.data?.message || "สร้างแบบทดสอบไม่สำเร็จ");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  // 2. แก้ไขแบบทดสอบ
+  const handleEditQuiz = async (formData) => {
+    if (!editingQuiz) return;
+    setIsUpdating(true);
+    try {
+      await quizService.updateQuiz(editingQuiz.quiz_id, formData);
+      setEditingQuiz(null);
+      await loadData();
+    } catch (err) {
+      notify.error(err.response?.data?.message || "แก้ไขแบบทดสอบไม่สำเร็จ");
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  // 3. ลบแบบทดสอบ
+  const handleDeleteQuiz = async () => {
+    if (!deletingQuiz) return;
+    setIsDeleting(true);
+    try {
+      await quizService.deleteQuiz(deletingQuiz.quiz_id);
+      setDeletingQuiz(null);
+      await loadData();
+    } catch (err) {
+      notify.error(err.response?.data?.message || "ลบแบบทดสอบไม่สำเร็จ");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // 4. นำทางไปยังหน้าทำแบบทดสอบ
+  const handleTakeQuiz = (quiz) => {
+    const qId = quiz.quiz_id || quiz.id;
+    navigate(`/quizzes/${qId}`);
   };
 
   return (
     <div className="space-y-6">
-      {/* แจ้งเตือนข้อจำกัดทางสถาปัตยกรรม (LIMITATION Alert) */}
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 shadow-xs">
-        <div className="flex items-start gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-            <LuAlertTriangle className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-amber-900">
-              สถานะฟีเจอร์: ข้อจำกัดของระบบ (LIMITATION)
-            </h4>
-            <p className="mt-1 text-xs text-amber-800 leading-relaxed">
-              ฟีเจอร์จัดการแบบทดสอบส่วนกลาง (Quizzes Management) ยังไม่มี Backend API และ Database Schema รองรับในเวอร์ชันปัจจุบัน ข้อมูลที่แสดงผลด้านล่างเป็นข้อมูลตัวอย่าง (Mock Data) สำหรับการพรีวิวเลย์เอาต์หน้าจอเท่านั้น และจะไม่ถูกบันทึกหรือคงอยู่จริงหลังรีเฟรช
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* 1. Page Header */}
-      <QuizzesHeader onCreateQuiz={handleCreateQuiz} />
+      <QuizzesHeader onCreateQuiz={() => setIsCreateModalOpen(true)} />
 
       {/* 2. Overview Metrics */}
-      <QuizzesMetricsSection />
+      <QuizzesMetricsSection
+        totalQuizzes={totalQuizzes}
+        totalQuestions={totalQuestions}
+        avgPassingScore={avgPassingScore}
+        activeCoursesCount={activeCoursesCount}
+      />
 
       {/* 3. Search Bar */}
       <QuizzesFilters search={search} onSearchChange={setSearch} />
 
+      {/* Error Alert */}
+      {error && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm">
+          {error}
+        </div>
+      )}
+
       {/* 4. Quizzes Table */}
-      <QuizzesTable quizzes={filtered} />
+      {loading ? (
+        <div className="rounded-[16px] border border-[#E5E9E7] bg-white p-12 text-center text-sm font-semibold text-[#6B7773]">
+          กำลังโหลดข้อมูลแบบทดสอบ...
+        </div>
+      ) : (
+        <QuizzesTable
+          quizzes={filteredQuizzes}
+          onManageQuestions={(q) => setManageQuestionsQuiz(q)}
+          onEditQuiz={(q) => setEditingQuiz(q)}
+          onDeleteQuiz={(q) => setDeletingQuiz(q)}
+          onViewAttempts={(q) => setViewAttemptsQuiz(q)}
+          onTakeQuiz={handleTakeQuiz}
+        />
+      )}
+
+      {/* Create Quiz Modal */}
+      <CreateQuizModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        courses={courses}
+        onSubmit={handleCreateQuiz}
+        loading={isCreating}
+      />
+
+      {/* Edit Quiz Modal */}
+      <EditQuizModal
+        isOpen={Boolean(editingQuiz)}
+        onClose={() => setEditingQuiz(null)}
+        quiz={editingQuiz}
+        onSubmit={handleEditQuiz}
+        loading={isUpdating}
+      />
+
+      {/* Manage Questions Modal */}
+      <ManageQuestionsModal
+        isOpen={Boolean(manageQuestionsQuiz)}
+        onClose={() => setManageQuestionsQuiz(null)}
+        quiz={manageQuestionsQuiz}
+        onQuestionsUpdated={loadData}
+      />
+
+      {/* Quiz Attempts Modal */}
+      <QuizAttemptsModal
+        isOpen={Boolean(viewAttemptsQuiz)}
+        onClose={() => setViewAttemptsQuiz(null)}
+        quiz={viewAttemptsQuiz}
+      />
+
+      {/* Confirm Delete Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingQuiz)}
+        onClose={() => setDeletingQuiz(null)}
+        onConfirm={handleDeleteQuiz}
+        title="ยืนยันการลบแบบทดสอบ"
+        message={`ต้องการลบแบบทดสอบ "${deletingQuiz?.title}" ใช่หรือไม่? ข้อสอบและประวัติการทำทั้งหมดของแบบทดสอบนี้จะถูกลบอย่างถาวร`}
+        confirmText={isDeleting ? "กำลังลบ..." : "ยืนยันการลบ"}
+        cancelText="ยกเลิก"
+        isDestructive={true}
+      />
     </div>
   );
 }

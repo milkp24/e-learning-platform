@@ -18,6 +18,7 @@ import EditContentModal from "./components/EditContentModal";
 import EditLessonModal from "./components/EditLessonModal";
 import LessonProgressPanel from "./components/LessonProgressPanel";
 import LessonNotesPanel from "./components/LessonNotesPanel";
+import LessonQuizPanel from "./components/LessonQuizPanel";
 import useLessonProgress from "./hooks/useLessonProgress";
 import {
   StoryScene,
@@ -488,6 +489,15 @@ function LessonDetail() {
           />
           <LessonNotesPanel lessonId={lessonId} classroomId={classroomId} lessonTitle={lesson?.title} />
         </>
+      )}
+
+      {/* 5.2 แบบทดสอบท้ายบท (Phase 2 ข้อ 15) */}
+      {!isIoT101 && (
+        <LessonQuizPanel
+          classroomId={classroomId}
+          lessonId={lessonId}
+          isCompleted={!lessonProgress.isTracked || lessonProgress.isCompleted}
+        />
       )}
 
       {/* 6. Episode Navigation */}

@@ -566,20 +566,29 @@ class TestExamProgressUnlockStability(unittest.TestCase):
     # =========================================================================
     def test_06_tc06_fail_threshold_and_remain_locked(self):
         """TC-06: Failing exam (<70%) does NOT complete lesson and does NOT unlock skills."""
-        # Create a separate isolated lesson for fail testing
+        # Create a separate isolated course + lesson for fail testing
+        # (Phase 2: แบบทดสอบท้ายบทต้องอยู่ในบทที่ปลดล็อกแล้ว จึงแยกเป็นคอร์สที่มีบทเดียว)
+        fail_course = Classroom(
+            instructor_id=self.instructor.user_id,
+            title=f"Fail Course {self.test_run_id}",
+            status="active"
+        )
+        db.session.add(fail_course)
+        db.session.flush()
         fail_lesson = Lesson(
-            classroom_id=self.course.classroom_id,
+            classroom_id=fail_course.classroom_id,
             title="Lesson Fail Test",
-            sequence_no=99,
+            sequence_no=1,
             status="published"
         )
         db.session.add(fail_lesson)
+        db.session.add(ClassroomMember(classroom_id=fail_course.classroom_id, user_id=self.student_b.user_id, status="enrolled"))
         db.session.commit()
 
         quiz, (q1, _, o1_b), (q2, _, _), (q3, o3_c, o3_b, o3_a) = self._create_test_quiz(
             "TC06 Fail Exam",
             lesson_id=fail_lesson.lesson_id,
-            course_id=self.course.classroom_id,
+            course_id=fail_course.classroom_id,
             passing_score=70.0
         )
 

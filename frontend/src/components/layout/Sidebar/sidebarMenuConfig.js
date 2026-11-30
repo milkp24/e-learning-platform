@@ -231,11 +231,10 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
           type: "hash",
         },
         {
-          label: "คลังข้อสอบ & แบบฝึกหัด",
-          path: "/instructor/home",
-          hash: "#quizzes",
+          label: "แบบทดสอบ",
+          path: "/instructor/quizzes",
           icon: LuClipboardList,
-          type: "hash",
+          type: "link",
         },
         {
           label: "รายงานผลการเรียน",

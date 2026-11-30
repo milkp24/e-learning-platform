@@ -121,7 +121,7 @@ class TestUatExamSuite(unittest.TestCase):
     def test_uat_exam_013_add_exam(self):
         """UAT-EXAM-013: เพิ่มข้อสอบโดยผู้สอน"""
         resp = self.client.post(
-            "/api/v1/exams",
+            "/api/v1/quizzes",
             headers={"Authorization": f"Bearer {self.inst_token}"},
             json={
                 "course_id": str(self.classroom.classroom_id),
@@ -150,7 +150,7 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         resp = self.client.put(
-            f"/api/v1/exams/{quiz.quiz_id}",
+            f"/api/v1/quizzes/{quiz.quiz_id}",
             headers={"Authorization": f"Bearer {self.inst_token}"},
             json={
                 "title": "Exam Updated Title",
@@ -174,7 +174,7 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}",
+            f"/api/v1/quizzes/{quiz.quiz_id}",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(resp.status_code, 200)
@@ -252,7 +252,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # UAT-EXAM-008: แสดงโจทย์และตัวเลือกแบบ Sanitized
         resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}",
+            f"/api/v1/quizzes/{quiz.quiz_id}",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(resp.status_code, 200)
@@ -294,14 +294,14 @@ class TestUatExamSuite(unittest.TestCase):
         }
 
         start_resp = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(start_resp.status_code, 201)
         submit_payload["attempt_id"] = start_resp.get_json()["attempt"]["attempt_id"]
 
         submit_resp = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json=submit_payload
         )
@@ -367,7 +367,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # Start attempt 1
         start1 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(start1.status_code, 201)
@@ -375,7 +375,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # Submit attempt 1
         resp1 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att1_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
@@ -383,15 +383,15 @@ class TestUatExamSuite(unittest.TestCase):
 
         # Attempt 2 should be rejected with 400 Bad Request
         resp2 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(resp2.status_code, 400)
-        self.assertIn("Maximum attempts reached", resp2.get_json()["message"])
+        self.assertIn("ครบ", resp2.get_json()["message"])
 
         # Also submit attempt 2 without attempt_id should be blocked (400)
         resp3 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
@@ -417,7 +417,7 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         # 1. Attempt submitted within time limit -> PASS (200)
-        start1 = self.client.post(f"/api/v1/exams/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
+        start1 = self.client.post(f"/api/v1/quizzes/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
         self.assertEqual(start1.status_code, 201)
         att1_id = start1.get_json()["attempt"]["attempt_id"]
 
@@ -426,7 +426,7 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         sub1 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att1_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
@@ -434,7 +434,7 @@ class TestUatExamSuite(unittest.TestCase):
         self.assertEqual(sub1.get_json()["score"], 10.0)
 
         # 2. Attempt submitted within grace period (5 mins + 20s) -> PASS (200)
-        start2 = self.client.post(f"/api/v1/exams/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
+        start2 = self.client.post(f"/api/v1/quizzes/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
         self.assertEqual(start2.status_code, 201)
         att2_id = start2.get_json()["attempt"]["attempt_id"]
 
@@ -443,14 +443,14 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         sub2 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att2_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
         self.assertEqual(sub2.status_code, 200)
 
         # 3. Attempt submitted after grace period (5 mins + 40s) -> REJECTED (400) and marked expired
-        start3 = self.client.post(f"/api/v1/exams/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
+        start3 = self.client.post(f"/api/v1/quizzes/{quiz.quiz_id}/attempts", headers={"Authorization": f"Bearer {self.std1_token}"})
         self.assertEqual(start3.status_code, 201)
         att3_id = start3.get_json()["attempt"]["attempt_id"]
 
@@ -459,12 +459,12 @@ class TestUatExamSuite(unittest.TestCase):
         db.session.commit()
 
         sub3 = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att3_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
         self.assertEqual(sub3.status_code, 400)
-        self.assertIn("Time limit exceeded", sub3.get_json()["message"])
+        self.assertIn("หมดเวลา", sub3.get_json()["message"])
 
         db.session.refresh(att3)
         self.assertEqual(att3.status, "expired")
@@ -488,7 +488,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 2. ก่อนเริ่มสอบ: student1 เรียกดูประวัติ -> ต้องได้ HTTP 200 พร้อม attempts ว่างเปล่า []
         pre_resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(pre_resp.status_code, 200)
@@ -496,14 +496,14 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 3. student1 เริ่มทำข้อสอบและส่งคำตอบ
         start_res = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(start_res.status_code, 201)
         att_id = start_res.get_json()["attempt"]["attempt_id"]
 
         sub_res = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
@@ -511,7 +511,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 4. student1 เรียกดูประวัติการสอบของตนเอง -> ต้องพบ 1 attempt ที่มีคะแนนและสถานะถูกต้อง
         hist_resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(hist_resp.status_code, 200)
@@ -524,7 +524,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 5. การควบคุมสิทธิ์ (Isolation): student2 (ผู้เรียนคนอื่น) เรียกดูข้อสอบนี้ -> ต้องไม่เห็น attempt ของ student1
         std2_resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std2_token}"}
         )
         self.assertEqual(std2_resp.status_code, 200)
@@ -532,7 +532,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 6. ผู้สอน (Instructor เจ้าของคอร์ส) เรียกดู -> ต้องเห็น attempt ของผู้เรียนทุกคน
         inst_resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.inst_token}"}
         )
         self.assertEqual(inst_resp.status_code, 200)
@@ -542,7 +542,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 7. ผู้ดูแลระบบ (Admin) เรียกดู -> ต้องเห็น attempt ของผู้เรียนทุกคนเช่นเดียวกับผู้สอน
         admin_resp = self.client.get(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.admin_token}"}
         )
         self.assertEqual(admin_resp.status_code, 200)
@@ -570,12 +570,12 @@ class TestUatExamSuite(unittest.TestCase):
 
         # สร้าง attempt และ submit ผ่าน endpoint เพื่อให้มีข้อมูลใน DB
         start_res = self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         att_id = start_res.get_json()["attempt"]["attempt_id"]
         self.client.post(
-            f"/api/v1/exams/{quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att_id, "answers": [{"question_id": str(q.question_id), "option_id": str(opt.option_id)}]}
         )
@@ -619,7 +619,7 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 2. เริ่มทำข้อสอบ (Start Attempt)
         start_res = self.client.post(
-            f"/api/v1/exams/{empty_quiz.quiz_id}/attempts",
+            f"/api/v1/quizzes/{empty_quiz.quiz_id}/attempts",
             headers={"Authorization": f"Bearer {self.std1_token}"}
         )
         self.assertEqual(start_res.status_code, 201)
@@ -636,13 +636,13 @@ class TestUatExamSuite(unittest.TestCase):
 
         # 3. ส่งคำตอบ (Submit) กับข้อสอบที่ไม่มีคำถาม -> ต้องถูกปฏิเสธด้วย 400 Bad Request
         sub_res = self.client.post(
-            f"/api/v1/exams/{empty_quiz.quiz_id}/submit",
+            f"/api/v1/quizzes/{empty_quiz.quiz_id}/submit",
             headers={"Authorization": f"Bearer {self.std1_token}"},
             json={"attempt_id": att_id, "answers": []}
         )
         self.assertEqual(sub_res.status_code, 400)
         data = sub_res.get_json()
-        self.assertIn("This quiz currently has no questions.", data.get("message", ""))
+        self.assertIn("ยังไม่มีคำถาม", data.get("message", ""))
 
         # ตรวจสอบจำนวนระเบียนหลังส่งคำตอบที่ถูกปฏิเสธ (Post-rejection Database Counts)
         attempts_after = QuizAttempt.query.filter_by(quiz_id=empty_quiz.quiz_id).count()

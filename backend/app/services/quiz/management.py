@@ -10,7 +10,7 @@ from app.models.quiz import (
     QuizAttempt,
 )
 from app.models.user import User
-from app.models.classroom import Classroom, ClassroomMember
+from app.models.classroom import Classroom, ClassroomMember, Lesson
 from app.services.quiz.timing import compute_time_difference_seconds
 from app.utils.validators import clean_optional_text, clean_required_text, parse_optional_number
 
@@ -37,7 +37,7 @@ def get_quiz_manage_details_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return None, "Quiz not found.", 404
+        return None, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")
@@ -66,7 +66,7 @@ def list_quiz_attempts_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return None, "Quiz not found.", 404
+        return None, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")
@@ -110,6 +110,29 @@ def list_quiz_attempts_service(
         results.append(ad)
 
     return results, "Attempts retrieved successfully.", 200
+
+
+def _resolve_lesson_for_course(lesson_raw, classroom_id: uuid.UUID) -> tuple[Lesson | None, str]:
+    """แปลง lesson_id และตรวจว่าบทเรียนอยู่ในคอร์สเดียวกับแบบทดสอบ (แบบทดสอบท้ายบท, ข้อ 15)"""
+    if lesson_raw in (None, ""):
+        return None, ""
+    try:
+        lesson_uuid = lesson_raw if isinstance(lesson_raw, uuid.UUID) else uuid.UUID(str(lesson_raw))
+    except (ValueError, TypeError):
+        return None, "รูปแบบรหัสบทเรียนไม่ถูกต้อง"
+    lesson = db.session.get(Lesson, lesson_uuid)
+    if not lesson or str(lesson.classroom_id) != str(classroom_id):
+        return None, "บทเรียนที่เลือกไม่ได้อยู่ในคอร์สนี้ กรุณาเลือกบทเรียนใหม่"
+    return lesson, ""
+
+
+def _lesson_lock_state(quiz: Quiz, user: User) -> bool:
+    """คืน True ถ้าแบบทดสอบท้ายบทยังล็อกสำหรับผู้ใช้ (ยังเรียนบทก่อนหน้าไม่จบ)"""
+    if not quiz.lesson:
+        return False
+    from app.services.lesson_service import LessonService
+    unlocked, _reason = LessonService.is_lesson_unlocked_for_user(quiz.lesson, user)
+    return not unlocked
 
 
 def list_quizzes_service(
@@ -166,6 +189,9 @@ def list_classroom_quizzes_service(
         d = q.to_dict(include_condition=True)
         d["questions_count"] = q.quiz_questions.count()
         d["course_title"] = classroom.title
+        d["lesson_title"] = q.lesson.title if q.lesson else None
+        d["lesson_sequence_no"] = q.lesson.sequence_no if q.lesson else None
+        d["is_locked"] = _lesson_lock_state(q, user)
         results.append(d)
 
     return {
@@ -203,9 +229,13 @@ def create_quiz_service(
     if message:
         return None, message, 400
 
+    lesson, message = _resolve_lesson_for_course(lesson_id, classroom_id)
+    if message:
+        return None, message, 400
+
     new_quiz = Quiz(
         course_id=classroom_id,
-        lesson_id=lesson_id,
+        lesson_id=lesson.lesson_id if lesson else None,
         title=title,
         description=description,
     )
@@ -241,7 +271,7 @@ def update_quiz_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return None, "Quiz not found.", 404
+        return None, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")
@@ -259,6 +289,12 @@ def update_quiz_service(
         if not ok:
             return None, message, 400
         quiz.description = description
+
+    if "lesson_id" in data:
+        lesson, message = _resolve_lesson_for_course(data.get("lesson_id"), quiz.course_id)
+        if message:
+            return None, message, 400
+        quiz.lesson_id = lesson.lesson_id if lesson else None
 
     conditions, message = _parse_quiz_conditions(data)
     if message:
@@ -294,7 +330,7 @@ def delete_quiz_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return False, "Quiz not found.", 404
+        return False, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")
@@ -321,7 +357,7 @@ def add_question_to_quiz_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return None, "Quiz not found.", 404
+        return None, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     if quiz.course:
         is_owner = str(quiz.course.instructor_id) == str(user.user_id)
@@ -423,7 +459,7 @@ def update_question_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return None, "Quiz not found.", 404
+        return None, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")
@@ -514,7 +550,7 @@ def delete_question_service(
     """
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz:
-        return False, "Quiz not found.", 404
+        return False, "ไม่พบแบบทดสอบนี้ อาจถูกลบไปแล้ว", 404
 
     is_owner = quiz.course and str(quiz.course.instructor_id) == str(user.user_id)
     is_admin = user.has_role("admin") or user.has_role("super_admin")

@@ -7,6 +7,8 @@ import { IOT_101_COURSE, IOT_101_CHAPTERS } from "../../../data/iot101Data";
 import ClassroomHero from "./components/ClassroomHero";
 import IoT101Section from "./components/IoT101Section";
 import ClassroomTabs from "./components/ClassroomTabs";
+import QuizzesSection from "./components/QuizzesSection";
+import quizService from "../../../features/quizzes/services/quizService";
 import StandardLessonsSection from "./components/StandardLessonsSection";
 import MembersSection from "./components/MembersSection";
 import CourseFormModal from "../../../features/courses/components/CourseFormModal";
@@ -42,7 +44,8 @@ function ClassroomDetail() {
   const [classroom, setClassroom] = useState(null);
   const [lessons, setLessons] = useState([]);
   const [members, setMembers] = useState([]);
-  const [activeTab, setActiveTab] = useState("lessons"); // 'lessons' | 'members'
+  const [activeTab, setActiveTab] = useState("lessons"); // 'lessons' | 'quizzes' | 'members'
+  const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -151,6 +154,16 @@ function ClassroomDetail() {
         setLessons(lData.lessons || []);
       } catch {
         setLessons([]);
+      }
+
+      // ดึงแบบทดสอบของคอร์ส (ต้องเข้าสู่ระบบ, Backend กรองตามสิทธิ์)
+      if (isAuthenticated) {
+        try {
+          const qData = await quizService.getClassroomQuizzes(classroomId);
+          setQuizzes(qData.quizzes || []);
+        } catch {
+          setQuizzes([]);
+        }
       }
 
       // ดึงสมาชิก (เฉพาะสมาชิกที่เข้าสู่ระบบแล้ว)
@@ -447,6 +460,7 @@ function ClassroomDetail() {
             onTabChange={setActiveTab}
             lessonsCount={lessons.length}
             membersCount={membersCount}
+            quizzesCount={quizzes.length}
           />
 
           {/* แท็บแสดงบทเรียน (Lessons Tab) */}
@@ -464,6 +478,18 @@ function ClassroomDetail() {
               }}
               onDeleteLesson={handleDeleteLesson}
               previewMode={isInstructorPreview}
+            />
+          )}
+
+          {/* แท็บแสดงแบบทดสอบ (Quizzes Tab) */}
+          {activeTab === "quizzes" && (
+            <QuizzesSection
+              quizzes={quizzes}
+              classroomId={classroomId}
+              isOwnerOrAdmin={isOwnerOrAdmin}
+              isEnrolled={isEnrolled}
+              isGuest={isGuest}
+              onOpenLockModal={openGuestLockModal}
             />
           )}
 

@@ -585,7 +585,7 @@ class TestQuizEvaluationSuite(unittest.TestCase):
         # Submit second time with same attempt_id -> 409 Conflict
         res2 = self.client.post(f"/api/v1/quizzes/{self.quiz.quiz_id}/submit", headers=self.student1_headers, json=payload)
         self.assertEqual(res2.status_code, 409)
-        self.assertIn("already been submitted", res2.get_json()["message"])
+        self.assertIn("ส่งคำตอบรอบนี้ไปแล้ว", res2.get_json()["message"])
 
     # =================================================================
     # Security, Authorization & Tampering Tests
@@ -631,7 +631,7 @@ class TestQuizEvaluationSuite(unittest.TestCase):
             json={"answers": []}
         )
         self.assertEqual(res.status_code, 403)
-        self.assertIn("must be enrolled", res.get_json()["message"])
+        self.assertIn("ลงทะเบียนเรียน", res.get_json()["message"])
 
     def test_20_unauthenticated_request_rejected(self):
         """Security: Requests without JWT token are rejected with 401 Unauthorized."""
@@ -752,7 +752,7 @@ class TestQuizEvaluationSuite(unittest.TestCase):
         # 4th start attempt should fail
         start_res = self.client.post(f"/api/v1/quizzes/{self.quiz.quiz_id}/attempts", headers=self.student1_headers)
         self.assertEqual(start_res.status_code, 400)
-        self.assertIn("Maximum attempts reached", start_res.get_json()["message"])
+        self.assertIn("ครบ", start_res.get_json()["message"])
 
         # 4th submit attempt on completed attempt should fail (409 Conflict)
         submit_4th = self.client.post(f"/api/v1/quizzes/{self.quiz.quiz_id}/submit", headers=self.student1_headers, json=iter_payload)
@@ -1029,7 +1029,7 @@ class TestQuizTimeLimitEnforcementSuite(unittest.TestCase):
         }
         sub_res = self.client.post(f"/api/v1/quizzes/{q_exp.quiz_id}/submit", headers=self.std1_headers, json=payload)
         self.assertEqual(sub_res.status_code, 400)
-        self.assertIn("Time limit exceeded", sub_res.get_json()["message"])
+        self.assertIn("หมดเวลา", sub_res.get_json()["message"])
 
         # Verify DB attempt state
         db.session.refresh(att)
@@ -1110,7 +1110,7 @@ class TestQuizTimeLimitEnforcementSuite(unittest.TestCase):
         # Second submit on the expired attempt -> rejected
         res2 = self.client.post(f"/api/v1/quizzes/{q_resub.quiz_id}/submit", headers=self.std1_headers, json=payload)
         self.assertEqual(res2.status_code, 400)
-        self.assertIn("expired", res2.get_json()["message"].lower())
+        self.assertIn("หมดเวลา", res2.get_json()["message"])
 
     def test_08_duplicate_submission_guard_409(self):
         """API Contract: Duplicate submission on a completed attempt returns 409 Conflict."""
@@ -1140,7 +1140,7 @@ class TestQuizTimeLimitEnforcementSuite(unittest.TestCase):
         # Second submit returns 409 Conflict
         res2 = self.client.post(f"/api/v1/quizzes/{q_dup.quiz_id}/submit", headers=self.std1_headers, json=payload)
         self.assertEqual(res2.status_code, 409)
-        self.assertIn("already been submitted", res2.get_json()["message"])
+        self.assertIn("ส่งคำตอบรอบนี้ไปแล้ว", res2.get_json()["message"])
 
     def test_09_expired_attempt_counts_towards_max_attempts(self):
         """Business Rule: An expired attempt counts towards max_attempts, blocking infinite retries."""
@@ -1185,11 +1185,11 @@ class TestQuizTimeLimitEnforcementSuite(unittest.TestCase):
         # Attempt 3: Blocked by max_attempts = 2
         start_res3 = self.client.post(f"/api/v1/quizzes/{q_limit.quiz_id}/attempts", headers=self.std1_headers)
         self.assertEqual(start_res3.status_code, 400)
-        self.assertIn("Maximum attempts reached", start_res3.get_json()["message"])
+        self.assertIn("ครบ", start_res3.get_json()["message"])
 
         submit_res3 = self.client.post(f"/api/v1/quizzes/{q_limit.quiz_id}/submit", headers=self.std1_headers, json={"answers": []})
         self.assertEqual(submit_res3.status_code, 400)
-        self.assertIn("Missing attempt_id", submit_res3.get_json()["message"])
+        self.assertIn("ไม่พบรอบการทำ", submit_res3.get_json()["message"])
 
     def test_10_start_attempt_auto_expires_stale_in_progress_attempt(self):
         """Resilience: start_attempt detects and closes stale in_progress attempts exceeding time limit."""
@@ -1253,7 +1253,7 @@ class TestQuizTimeLimitEnforcementSuite(unittest.TestCase):
         # Try to view answer review for expired attempt
         rev_res = self.client.get(f"/api/v1/quizzes/{q_rev.quiz_id}/answer-review?attempt_id={att_id}", headers=self.std2_headers)
         self.assertEqual(rev_res.status_code, 400)
-        self.assertIn("Answer review is only available after submitting the quiz", rev_res.get_json()["message"])
+        self.assertIn("ดูเฉลยได้หลังจากส่งคำตอบแล้ว", rev_res.get_json()["message"])
 
 
 if __name__ == "__main__":
