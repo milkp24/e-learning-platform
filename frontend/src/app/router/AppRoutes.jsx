@@ -54,6 +54,11 @@ import InfoPage from "../../pages/shared/InfoPage";
 // Phase 2: แบบทดสอบ (Module 8.2–8.4)
 import TakeExam from "../../pages/student/Exam/TakeExam";
 
+// Phase 2: แบบฝึกหัด (Module 8.1)
+import TakeExercise from "../../pages/student/Exercise/TakeExercise";
+import ManageExercises from "../../pages/admin/Exercises/ManageExercises";
+import ExerciseBuilder from "../../pages/admin/Exercises/ExerciseBuilder";
+
 /**
  * AppRoutes Component
  * Centralized declarative routing table for the application.
@@ -87,6 +92,9 @@ function AppRoutes() {
         <Route element={<InstructorLayout />}>
           <Route path="/instructor/home" element={<InstructorHome />} />
           <Route path="/instructor/quizzes" element={<AdminQuizzes />} />
+          <Route path="/instructor/exercises" element={<ManageExercises />} />
+          <Route path="/instructor/exercises/new" element={<ExerciseBuilder />} />
+          <Route path="/instructor/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
         </Route>
       </Route>
 
@@ -116,6 +124,9 @@ function AppRoutes() {
           />
           <Route path="/admin/lessons" element={<AdminLessons />} />
           <Route path="/admin/quizzes" element={<AdminQuizzes />} />
+          <Route path="/admin/exercises" element={<ManageExercises />} />
+          <Route path="/admin/exercises/new" element={<ExerciseBuilder />} />
+          <Route path="/admin/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
           <Route path="/admin/missions" element={<AdminMissions />} />
           <Route path="/admin/reports" element={<AdminReports />} />
         </Route>
@@ -158,6 +169,11 @@ function AppRoutes() {
             element={<TakeExam />}
           />
           <Route path="/quizzes/:quizId" element={<TakeExam />} />
+          <Route
+            path="/classrooms/:classroomId/exercises/:exerciseId"
+            element={<TakeExercise />}
+          />
+          <Route path="/exercises/:exerciseId" element={<TakeExercise />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

@@ -287,7 +287,7 @@ class ExerciseService:
         return data
 
     @classmethod
-    def list_exercises(cls, lesson_id: str | None = None, classroom_id: str | None = None, user: User | None = None) -> list:
+    def list_exercises(cls, lesson_id: str | None = None, classroom_id: str | None = None, user: User | None = None, manage_only: bool = False) -> list:
         """Query exercises filtered by lesson or classroom.
         ข้อ 14: ผู้จัดการ (Admin หรืออาจารย์เจ้าของคอร์ส) เห็นทุกสถานะพร้อมเฉลย
         คนอื่น (Guest, ผู้เรียน, อาจารย์ที่ไม่ใช่เจ้าของ) เห็นเฉพาะแบบฝึกหัดที่ published
@@ -311,6 +311,8 @@ class ExerciseService:
         for ex in query.order_by(Exercise.created_at.desc()).all():
             if cls.check_manage_permission(ex, user):
                 results.append(ex.to_dict())
+                continue
+            if manage_only:
                 continue
             if ex.status != "published":
                 continue
@@ -691,6 +693,13 @@ class ExerciseService:
 
         if exercise.status != "published" and not cls.check_manage_permission(exercise, user):
             raise ExerciseServiceError("แบบฝึกหัดนี้ยังไม่เปิดให้เข้าทำ", 400)
+
+        # แบบฝึกหัดประจำบท: ผู้เรียนต้องเรียนบทก่อนหน้าให้จบก่อน (เหมือนแบบทดสอบท้ายบท)
+        if exercise.lesson:
+            from app.services.lesson_service import LessonService
+            unlocked, _reason = LessonService.is_lesson_unlocked_for_user(exercise.lesson, user)
+            if not unlocked:
+                raise ExerciseServiceError("แบบฝึกหัดนี้ยังล็อกอยู่ กรุณาเรียนบทก่อนหน้าให้จบก่อน", 403)
 
         # Check existing attempts
         attempts = ExerciseAttempt.query.filter_by(

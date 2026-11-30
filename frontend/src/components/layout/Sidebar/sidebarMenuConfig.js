@@ -20,6 +20,7 @@ import {
   LuFilePen,
   LuClipboardCheck,
   LuCirclePlus,
+  LuCode,
 } from "react-icons/lu";
 
 /**
@@ -237,6 +238,12 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
           type: "link",
         },
         {
+          label: "แบบฝึกหัด",
+          path: "/instructor/exercises",
+          icon: LuCode,
+          type: "link",
+        },
+        {
           label: "รายงานผลการเรียน",
           path: "/instructor/home",
           hash: "#reports",
@@ -391,6 +398,12 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
           label: "แบบทดสอบ",
           path: "/admin/quizzes",
           icon: LuClipboardList,
+          type: "link",
+        },
+        {
+          label: "แบบฝึกหัด",
+          path: "/admin/exercises",
+          icon: LuCode,
           type: "link",
         },
         {

@@ -31,11 +31,14 @@ def list_exercises():
     user = get_current_user()
     lesson_id = request.args.get("lesson_id")
     classroom_id = request.args.get("classroom_id")
+    # scope=manage: หน้าจัดการแบบฝึกหัด แสดงเฉพาะที่ผู้ใช้จัดการได้ (Phase 2 ข้อ 21)
+    manage_only = request.args.get("scope") == "manage"
 
     exercises = ExerciseService.list_exercises(
         lesson_id=lesson_id,
         classroom_id=classroom_id,
-        user=user
+        user=user,
+        manage_only=manage_only,
     )
     return jsonify({
         "total": len(exercises),
