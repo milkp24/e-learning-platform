@@ -121,7 +121,8 @@ class Question(db.Model):
         nullable=False
     )
     # ชนิดคำถามที่ quiz_service รองรับ: multiple_choice, true_false, image_choice,
-    # scenario, matching, ordering, simulation, architecture_builder
+    # scenario, matching, ordering, simulation, architecture_builder,
+    # short_answer (คำถามแบบข้อความ: คำตอบที่ยอมรับเก็บเป็น QuestionOption ที่ is_correct=True)
     question_type = db.Column(
         db.String(50),
         nullable=False,
@@ -133,6 +134,19 @@ class Question(db.Model):
     )
     image_url = db.Column(
         db.String(500),
+        nullable=True
+    )
+    # Phase 2 ข้อ 10–11: สื่อประกอบคำถาม
+    video_url = db.Column(
+        db.String(500),
+        nullable=True
+    )
+    code_snippet = db.Column(
+        db.Text,
+        nullable=True
+    )
+    code_language = db.Column(
+        db.String(30),
         nullable=True
     )
     points = db.Column(
@@ -182,6 +196,9 @@ class Question(db.Model):
             "question_text": self.question_text,
             "question_type": self.question_type,
             "image_url": self.image_url,
+            "video_url": self.video_url,
+            "code_snippet": self.code_snippet,
+            "code_language": self.code_language,
             "points": float(self.points) if self.points is not None else 1.0,
             "explanation": self.explanation,
             "scenario": self.scenario,

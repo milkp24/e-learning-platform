@@ -13,6 +13,7 @@ import quizService from "../../../../features/quizzes/services/quizService";
 import QuestionEditorModal from "./QuestionEditorModal";
 import ConfirmDialog from "../../../../components/common/ConfirmDialog";
 import { notify } from "../../../../store/useToastStore";
+import { resolveMediaUrl } from "../../../../utils/mediaUrl";
 
 /**
  * ManageQuestionsModal Component
@@ -137,6 +138,8 @@ function ManageQuestionsModal({
         return "จับคู่ (Matching)";
       case "ordering":
         return "เรียงลำดับ (Ordering)";
+      case "short_answer":
+        return "พิมพ์คำตอบ (Short Answer)";
       default:
         return type;
     }
@@ -233,7 +236,7 @@ function ManageQuestionsModal({
                         {q.image_url && (
                           <div className="mt-2 max-w-[120px] rounded-lg overflow-hidden border border-[#E5E9E7] p-1 bg-[#FAFAFA]">
                             <img
-                              src={q.image_url}
+                              src={resolveMediaUrl(q.image_url)}
                               alt="Question Thumbnail"
                               className="h-14 w-auto object-contain rounded"
                               onError={(e) => {
@@ -299,6 +302,27 @@ function ManageQuestionsModal({
                               {opt.option_text}
                             </div>
                           ))}
+                        </div>
+                      )}
+
+                      {q.question_type === "short_answer" && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-bold text-[#6B7773]">คำตอบที่ยอมรับ:</span>
+                          {q.options.map((opt, oIdx) => (
+                            <span
+                              key={opt.option_id || oIdx}
+                              className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-1 font-semibold text-emerald-800"
+                            >
+                              {opt.option_text}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {(q.video_url || q.code_snippet) && (
+                        <div className="text-[11px] text-[#6B7773]">
+                          {q.video_url && <span className="mr-2">มีวิดีโอประกอบ</span>}
+                          {q.code_snippet && <span>มีตัวอย่างโค้ด ({q.code_language || "plaintext"})</span>}
                         </div>
                       )}
 

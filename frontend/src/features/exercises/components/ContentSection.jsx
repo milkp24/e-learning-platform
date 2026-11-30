@@ -1,5 +1,6 @@
 import { LuFileText, LuImage, LuVideo, LuCode } from "react-icons/lu";
 import CodeBlock from "../../../features/lessons/components/CodeBlock/CodeBlock";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 
 /**
  * ContentSection Component
@@ -60,7 +61,7 @@ function ContentSection({ contents = [] }) {
                 <div className="space-y-2 text-center">
                   <div className="overflow-hidden rounded-xl bg-[#FAFAFA] border border-[#E5E9E7] p-2 inline-block max-w-full">
                     <img
-                      src={contentData}
+                      src={resolveMediaUrl(contentData)}
                       alt={item.caption || title}
                       className="mx-auto max-h-[480px] w-auto rounded-lg object-contain"
                       onError={(e) => {
@@ -81,7 +82,7 @@ function ContentSection({ contents = [] }) {
                 <div className="space-y-2 text-center">
                   <div className="overflow-hidden rounded-xl bg-black border border-[#E5E9E7] p-2">
                     <video
-                      src={contentData}
+                      src={resolveMediaUrl(contentData)}
                       controls
                       className="mx-auto max-h-[460px] w-full rounded-lg"
                     >

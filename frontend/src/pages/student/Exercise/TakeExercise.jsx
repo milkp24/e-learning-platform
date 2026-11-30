@@ -19,6 +19,7 @@ import ContentSection from "../../../features/exercises/components/ContentSectio
 import FillCodeActivity from "../../../features/exercises/components/FillCodeActivity";
 import DebugCodeActivity from "../../../features/exercises/components/DebugCodeActivity";
 import MissionActivity from "../../../features/exercises/components/MissionActivity";
+import MatchOrderActivity from "../../../features/exercises/components/MatchOrderActivity";
 import ChecklistSection from "../../../features/exercises/components/ChecklistSection";
 import ExerciseTimer from "../../../features/exercises/components/ExerciseTimer";
 import ExerciseResultCard from "../../../features/exercises/components/ExerciseResultCard";
@@ -137,6 +138,10 @@ function TakeExercise() {
       (exercise?.activities_data || []).forEach((act) => {
         if (act.type === "debug_code" && act.initial_code) {
           initialAnswers[act.id] = act.initial_code;
+        }
+        // เรียงลำดับ: เริ่มจากลำดับที่ระบบสลับมาให้ ถ้าผู้เรียนไม่ขยับก็ยังส่งคำตอบได้
+        if (act.type === "ordering") {
+          initialAnswers[act.id] = act.shuffled_items || [];
         }
       });
       setAnswers(initialAnswers);
@@ -317,6 +322,17 @@ function TakeExercise() {
               if (act.type === "mission") {
                 return (
                   <MissionActivity
+                    key={act.id}
+                    activity={act}
+                    value={answers[act.id]}
+                    disabled={true}
+                    feedback={actFeedback}
+                  />
+                );
+              }
+              if (act.type === "matching" || act.type === "ordering") {
+                return (
+                  <MatchOrderActivity
                     key={act.id}
                     activity={act}
                     value={answers[act.id]}
@@ -572,6 +588,17 @@ function TakeExercise() {
                 if (act.type === "mission") {
                   return (
                     <MissionActivity
+                      key={act.id}
+                      activity={act}
+                      value={answers[act.id]}
+                      onChange={handleAnswerChange}
+                      disabled={submitting}
+                    />
+                  );
+                }
+                if (act.type === "matching" || act.type === "ordering") {
+                  return (
+                    <MatchOrderActivity
                       key={act.id}
                       activity={act}
                       value={answers[act.id]}

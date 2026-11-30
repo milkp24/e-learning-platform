@@ -1,3 +1,4 @@
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 import {
   LuCircle,
   LuCircleDot,
@@ -102,7 +103,7 @@ function ScenarioQuestion({
         {question.image_url && (
           <div className="mt-3 overflow-hidden rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] p-2 flex justify-center">
             <img
-              src={question.image_url}
+              src={resolveMediaUrl(question.image_url)}
               alt={`โจทย์สถานการณ์ข้อที่ ${questionIndex + 1}`}
               className="max-h-72 w-auto max-w-full rounded-lg object-contain shadow-2xs"
               loading="lazy"

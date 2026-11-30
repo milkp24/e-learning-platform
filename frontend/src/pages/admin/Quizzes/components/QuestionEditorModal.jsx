@@ -12,6 +12,8 @@ import {
 } from "react-icons/lu";
 import mediaService, { validateImageFile, IMAGE_ACCEPT } from "../../../../services/mediaService";
 import { notify } from "../../../../store/useToastStore";
+import QuestionMediaFields, { validateVideoUrl } from "./QuestionMediaFields";
+import { resolveMediaUrl } from "../../../../utils/mediaUrl";
 
 /**
  * QuestionEditorModal Component
@@ -39,6 +41,12 @@ function QuestionEditorModal({
   const [explanation, setExplanation] = useState("");
   const [questionImageUrl, setQuestionImageUrl] = useState("");
   const [uploadingQImg, setUploadingQImg] = useState(false);
+  // Phase 2 ข้อ 10–11: วิดีโอและตัวอย่างโค้ดประกอบคำถาม
+  const [videoUrl, setVideoUrl] = useState("");
+  const [codeSnippet, setCodeSnippet] = useState("");
+  const [codeLanguage, setCodeLanguage] = useState("plaintext");
+  // Phase 2 ข้อ 8: คำตอบที่ยอมรับของคำถามแบบข้อความ
+  const [shortAnswers, setShortAnswers] = useState([""]);
 
   // Multiple Choice / Image Choice options: [{ text: "", image_url: "", is_correct: false }]
   const [mcOptions, setMcOptions] = useState([
@@ -99,8 +107,15 @@ function QuestionEditorModal({
       setPoints(initialQuestion.points ?? 1);
       setExplanation(initialQuestion.explanation || "");
       setQuestionImageUrl(initialQuestion.image_url || "");
+      setVideoUrl(initialQuestion.video_url || "");
+      setCodeSnippet(initialQuestion.code_snippet || "");
+      setCodeLanguage(initialQuestion.code_language || "plaintext");
 
       const rawOpts = initialQuestion.options || [];
+      if (qType === "short_answer") {
+        const answers = rawOpts.map((o) => o.option_text || "").filter(Boolean);
+        setShortAnswers(answers.length > 0 ? answers : [""]);
+      }
 
       if (qType === "multiple_choice" || qType === "image_choice") {
         if (rawOpts.length > 0) {
@@ -323,6 +338,13 @@ function QuestionEditorModal({
           order_no: idx + 1,
         };
       });
+    } else if (questionType === "short_answer") {
+      const valid = [...new Set(shortAnswers.map((a) => a.trim()).filter(Boolean))];
+      if (valid.length < 1) {
+        notify.error("กรุณากำหนดคำตอบที่ถูกอย่างน้อย 1 คำตอบ");
+        return;
+      }
+      formattedOptions = valid.map((text, idx) => ({ option_text: text, is_correct: true, order_no: idx + 1 }));
     } else if (questionType === "ordering") {
       const valid = orderingItems.filter((i) => i.text.trim());
       if (valid.length < 2) {
@@ -336,10 +358,19 @@ function QuestionEditorModal({
       }));
     }
 
+    const videoError = validateVideoUrl(videoUrl);
+    if (videoError) {
+      notify.error(videoError);
+      return;
+    }
+
     onSubmit({
       question_text: questionText.trim(),
       question_type: questionType,
       image_url: questionImageUrl.trim() || null,
+      video_url: videoUrl.trim() || null,
+      code_snippet: codeSnippet.trim() ? codeSnippet : null,
+      code_language: codeLanguage || "plaintext",
       points: Number(points) || 1,
       explanation: explanation.trim() || null,
       options: formattedOptions,
@@ -380,6 +411,7 @@ function QuestionEditorModal({
                 <option value="image_choice">เลือกรูปภาพ (Image Choice)</option>
                 <option value="matching">จับคู่ (Matching)</option>
                 <option value="ordering">เรียงลำดับ (Ordering)</option>
+                <option value="short_answer">ตอบแบบข้อความ (Short Answer)</option>
               </select>
             </div>
 
@@ -470,7 +502,7 @@ function QuestionEditorModal({
             {questionImageUrl && (
               <div className="mt-2 flex items-center justify-center p-2 rounded-xl bg-white border border-[#E5E9E7]">
                 <img
-                  src={questionImageUrl}
+                  src={resolveMediaUrl(questionImageUrl)}
                   alt="Question Preview"
                   className="max-h-40 w-auto rounded-lg object-contain shadow-2xs"
                   onError={(e) => {
@@ -481,6 +513,16 @@ function QuestionEditorModal({
             )}
           </div>
 
+          {/* วิดีโอและตัวอย่างโค้ดประกอบคำถาม */}
+          <QuestionMediaFields
+            videoUrl={videoUrl}
+            onVideoUrlChange={setVideoUrl}
+            codeSnippet={codeSnippet}
+            onCodeSnippetChange={setCodeSnippet}
+            codeLanguage={codeLanguage}
+            onCodeLanguageChange={setCodeLanguage}
+          />
+
           {/* ส่วนตัวเลือกตามประเภทข้อสอบ */}
           <div className="rounded-2xl border border-[#E5E9E7] bg-[#FAFAFA] p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -490,6 +532,7 @@ function QuestionEditorModal({
                 {questionType === "true_false" && "เลือกเฉลยคำตอบที่ถูกต้อง"}
                 {questionType === "matching" && "กำหนดคู่ที่ถูกต้อง (ซ้าย -> ขวา / รองรับทั้งข้อความและรูปภาพ)"}
                 {questionType === "ordering" && "กำหนดขั้นตอนตามลำดับที่ถูกต้อง (1 คือขั้นตอนแรก)"}
+                {questionType === "short_answer" && "คำตอบที่ถูก (กำหนดได้หลายแบบ ไม่สนตัวพิมพ์เล็ก/ใหญ่)"}
               </span>
             </div>
 
@@ -569,7 +612,7 @@ function QuestionEditorModal({
 
                       {opt.image_url && (
                         <img
-                          src={opt.image_url}
+                          src={resolveMediaUrl(opt.image_url)}
                           alt="Option Preview"
                           className="h-9 w-9 object-contain rounded border border-[#E5E9E7] bg-white"
                           onError={(e) => {
@@ -742,6 +785,45 @@ function QuestionEditorModal({
                   <LuPlus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>เพิ่มคู่จับคู่</span>
                 </button>
+              </div>
+            )}
+
+            {/* 5. Short Answer: คำตอบที่ยอมรับ */}
+            {questionType === "short_answer" && (
+              <div className="space-y-2.5">
+                {shortAnswers.map((ans, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={ans}
+                      onChange={(e) => {
+                        const next = [...shortAnswers];
+                        next[idx] = e.target.value;
+                        setShortAnswers(next);
+                      }}
+                      placeholder={idx === 0 ? "เช่น Sensor" : "คำตอบอื่นที่ถือว่าถูก เช่น เซนเซอร์"}
+                      className="flex-1 rounded-xl border border-[#E5E9E7] bg-white px-3.5 py-2 text-sm outline-none focus:border-[#ABD1C6]"
+                    />
+                    {shortAnswers.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setShortAnswers(shortAnswers.filter((_, i) => i !== idx))}
+                        className="rounded-lg px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        ลบ
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {shortAnswers.length < 20 && (
+                  <button
+                    type="button"
+                    onClick={() => setShortAnswers([...shortAnswers, ""])}
+                    className="text-xs font-bold text-[#004643] hover:underline cursor-pointer"
+                  >
+                    + เพิ่มคำตอบที่ยอมรับ
+                  </button>
+                )}
               </div>
             )}
 

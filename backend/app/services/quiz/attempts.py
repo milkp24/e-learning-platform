@@ -20,6 +20,7 @@ from app.services.quiz.evaluation import (
     evaluate_matching,
     evaluate_multiple_choice,
     evaluate_ordering,
+    evaluate_short_answer,
     evaluate_scenario,
     evaluate_simulation,
     parse_matching_pair,
@@ -342,6 +343,10 @@ def submit_quiz_attempt(
             is_correct, earned_score, saved_text, saved_option_id, eval_err = (
                 evaluate_ordering(q_obj, user_ans, q_weight)
             )
+        elif q_type == "short_answer":
+            is_correct, earned_score, saved_text, saved_option_id, eval_err = (
+                evaluate_short_answer(q_obj, user_ans, q_weight)
+            )
         else:
             is_correct, earned_score, saved_text, saved_option_id, eval_err = (
                 evaluate_multiple_choice(q_obj, user_ans, q_weight)
@@ -620,6 +625,8 @@ def submit_quiz_attempt(
                 correct_display = pairs
             elif q_type == "ordering":
                 correct_display = [opt.option_text for opt in options]
+            elif q_type == "short_answer":
+                correct_display = [opt.option_text for opt in options if opt.is_correct]
 
             reviews.append({
                 "question_id": q_id,
@@ -627,6 +634,9 @@ def submit_quiz_attempt(
                 "question_type": q_type,
                 "scenario": getattr(q_obj, "scenario", None),
                 "image_url": q_obj.image_url,
+                "video_url": getattr(q_obj, "video_url", None),
+                "code_snippet": getattr(q_obj, "code_snippet", None),
+                "code_language": getattr(q_obj, "code_language", None),
                 "user_answer": q_eval["user_answer"],
                 "correct_answer": correct_display,
                 "is_correct": q_eval["is_correct"],
@@ -917,6 +927,8 @@ def get_quiz_answer_review(
             correct_answer_display = pairs
         elif q_type == "ordering":
             correct_answer_display = [opt.option_text for opt in options]
+        elif q_type == "short_answer":
+            correct_answer_display = [opt.option_text for opt in options if opt.is_correct]
 
         reviews.append({
             "question_id": q_id_str,
@@ -925,6 +937,9 @@ def get_quiz_answer_review(
             "question_type": q_type,
             "scenario": getattr(q_obj, "scenario", None),
             "image_url": q_obj.image_url,
+            "video_url": getattr(q_obj, "video_url", None),
+            "code_snippet": getattr(q_obj, "code_snippet", None),
+            "code_language": getattr(q_obj, "code_language", None),
             "user_answer": user_answer_text,
             "correct_answer": correct_answer_display,
             "is_correct": is_correct,
@@ -1032,6 +1047,9 @@ def get_quiz_details_for_student(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tupl
                     "image_url": opt.image_url,
                     # จงใจไม่ส่ง order_no และ is_correct เพื่อป้องกันข้อสอบรั่วไหล
                 })
+        elif q_type == "short_answer":
+            # คำถามแบบข้อความ: ตัวเลือกคือคำตอบที่ถูก ห้ามส่งให้ผู้เรียนเด็ดขาด
+            pass
         elif q_type in ["simulation", "architecture_builder"]:
             # กรองตัวเลือกไม่ส่ง rule/answer spec ภายในที่เป็นเฉลยข้อสอบออกไป
             for opt in raw_options:
@@ -1061,6 +1079,9 @@ def get_quiz_details_for_student(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tupl
             "question_text": q_obj.question_text,
             "question_type": q_type,
             "image_url": q_obj.image_url,
+            "video_url": getattr(q_obj, "video_url", None),
+            "code_snippet": getattr(q_obj, "code_snippet", None),
+            "code_language": getattr(q_obj, "code_language", None),
             "points": float(q_obj.points) if getattr(q_obj, "points", None) is not None else 1.0,
             "scenario": getattr(q_obj, "scenario", None),
             "difficulty": getattr(q_obj, "difficulty", None),

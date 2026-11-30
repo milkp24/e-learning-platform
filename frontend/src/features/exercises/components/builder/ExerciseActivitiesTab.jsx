@@ -6,11 +6,12 @@ import {
   LuBug,
   LuTarget,
 } from "react-icons/lu";
+import { MatchingPairsEditor, OrderingItemsEditor } from "./PairsItemsEditor";
 
 /**
  * ExerciseActivitiesTab Component
  * Presentational and controlled component for managing interactive exercise activities
- * Types: fill_code, debug_code, mission
+ * Types: fill_code, debug_code, mission, matching, ordering (Phase 2 ข้อ 4)
  * Jade Design System (#ABD1C6, #26332F, #6B7773, #FAFAFA, #E5E9E7)
  */
 function ExerciseActivitiesTab({
@@ -72,6 +73,8 @@ function ExerciseActivitiesTab({
                 <option value="fill_code">Fill Code (เติมโค้ดในช่องว่าง)</option>
                 <option value="debug_code">Debug Code (แก้ไขจุดบกพร่อง)</option>
                 <option value="mission">Mission (ภารกิจท้าทาย)</option>
+                <option value="matching">Matching (จับคู่)</option>
+                <option value="ordering">Ordering (เรียงลำดับ)</option>
               </select>
             </div>
 
@@ -227,6 +230,20 @@ function ExerciseActivitiesTab({
                   />
                 </div>
               </>
+            )}
+
+            {editingActivityItem.type === "matching" && (
+              <MatchingPairsEditor
+                pairs={editingActivityItem.pairs}
+                onChange={(pairs) => setEditingActivityItem({ ...editingActivityItem, pairs })}
+              />
+            )}
+
+            {editingActivityItem.type === "ordering" && (
+              <OrderingItemsEditor
+                items={editingActivityItem.items}
+                onChange={(items) => setEditingActivityItem({ ...editingActivityItem, items })}
+              />
             )}
 
             {/* Hint & Explanation */}

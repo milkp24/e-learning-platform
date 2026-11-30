@@ -117,6 +117,46 @@ def evaluate_multiple_choice(
     return is_correct, score, answer_text, selected_option.option_id, None
 
 
+def normalize_short_answer(text) -> str:
+    """ทำให้คำตอบแบบข้อความเทียบกันได้: ตัดช่องว่างหัวท้าย ยุบช่องว่างซ้ำ และไม่สนตัวพิมพ์เล็ก/ใหญ่"""
+    if text is None:
+        return ""
+    return " ".join(str(text).split()).casefold()
+
+
+def evaluate_short_answer(
+    question: Question,
+    user_answer: dict | None,
+    question_weight: float = 1.0,
+) -> tuple[bool, float, str | None, uuid.UUID | None, str | None]:
+    """
+    ตรวจคำตอบประเภทข้อความ (Phase 2 ข้อ 8, UAT-016)
+    - คำตอบที่ยอมรับเก็บเป็น QuestionOption ที่ is_correct=True (กำหนดได้หลายคำตอบ)
+    - เทียบแบบไม่สนตัวพิมพ์เล็ก/ใหญ่และช่องว่างซ้ำ
+    คืนค่า: (is_correct, score, answer_text, option_id, error_message)
+    """
+    if not user_answer:
+        return False, 0.0, None, None, None
+    raw = user_answer.get("text_answer")
+    if raw is None:
+        raw = user_answer.get("answer_text")
+    if raw is None:
+        return False, 0.0, None, None, None
+    if not isinstance(raw, str):
+        return False, 0.0, None, None, "คำตอบแบบข้อความต้องเป็นข้อความ"
+    answer_text = raw.strip()[:2000]
+    if not answer_text:
+        return False, 0.0, None, None, None
+
+    given = normalize_short_answer(answer_text)
+    accepted = [
+        normalize_short_answer(opt.option_text)
+        for opt in QuestionOption.query.filter_by(question_id=question.question_id, is_correct=True).all()
+    ]
+    is_correct = given in accepted
+    return is_correct, float(question_weight) if is_correct else 0.0, answer_text, None, None
+
+
 def evaluate_matching(
     question: Question,
     user_answer: dict | None,

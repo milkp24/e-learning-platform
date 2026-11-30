@@ -140,7 +140,7 @@ class ExerciseService:
             raise ExerciseServiceError("ข้อมูลกิจกรรมไม่ถูกต้อง", 400)
 
         act_type = str(item.get("type", "")).strip().lower()
-        allowed_types = ["fill_code", "debug_code", "mission"]
+        allowed_types = ["fill_code", "debug_code", "mission", "matching", "ordering"]
         if act_type not in allowed_types:
             raise ExerciseServiceError(f"ประเภทกิจกรรมไม่ถูกต้อง รองรับเฉพาะ: {', '.join(allowed_types)}", 400)
 
@@ -191,6 +191,37 @@ class ExerciseService:
         elif act_type == "mission":
             validated["mission_type"] = str(item.get("mission_type") or "project").strip()
             validated["requirements"] = item.get("requirements") or []
+            # เป้าหมายภารกิจที่กรอกในหน้าสร้าง (เดิมไม่ถูกบันทึก)
+            validated["goal"] = str(item.get("goal") or "").strip()[:500]
+
+        elif act_type == "matching":
+            # Phase 2 ข้อ 4 (UAT-043): จับคู่ [{left, right}] อย่างน้อย 2 คู่ ฝั่งซ้ายห้ามซ้ำ
+            pairs = []
+            for p in (item.get("pairs") or []):
+                if not isinstance(p, dict):
+                    continue
+                left = str(p.get("left") or "").strip()
+                right = str(p.get("right") or "").strip()
+                if left and right:
+                    pairs.append({"left": left[:300], "right": right[:300]})
+            if len(pairs) < 2:
+                raise ExerciseServiceError("กิจกรรมจับคู่ต้องมีอย่างน้อย 2 คู่ และกรอกทั้งสองฝั่ง", 400)
+            if len({p["left"].casefold() for p in pairs}) != len(pairs):
+                raise ExerciseServiceError("รายการฝั่งซ้ายของกิจกรรมจับคู่ห้ามซ้ำกัน", 400)
+            if len(pairs) > 20:
+                raise ExerciseServiceError("กิจกรรมจับคู่มีได้ไม่เกิน 20 คู่", 400)
+            validated["pairs"] = pairs
+
+        elif act_type == "ordering":
+            # Phase 2 ข้อ 4 (UAT-044): รายการเรียงตามลำดับที่ถูกต้อง อย่างน้อย 2 รายการ ห้ามซ้ำ
+            items = [str(x).strip()[:300] for x in (item.get("items") or []) if str(x or "").strip()]
+            if len(items) < 2:
+                raise ExerciseServiceError("กิจกรรมเรียงลำดับต้องมีอย่างน้อย 2 รายการ", 400)
+            if len({x.casefold() for x in items}) != len(items):
+                raise ExerciseServiceError("รายการในกิจกรรมเรียงลำดับห้ามซ้ำกัน", 400)
+            if len(items) > 20:
+                raise ExerciseServiceError("กิจกรรมเรียงลำดับมีได้ไม่เกิน 20 รายการ", 400)
+            validated["items"] = items
 
         return validated
 
@@ -282,6 +313,15 @@ class ExerciseService:
             clean_act = dict(act)
             clean_act.pop("correct_answer", None)
             clean_act.pop("correct_code", None)
+            # จับคู่: ส่งฝั่งซ้ายตามลำดับเดิม ฝั่งขวาเรียงตามตัวอักษร (ไม่บอกคู่ที่ถูก)
+            if clean_act.get("type") == "matching":
+                pairs = clean_act.pop("pairs", None) or []
+                clean_act["left_items"] = [p.get("left") for p in pairs]
+                clean_act["right_items"] = sorted({p.get("right") for p in pairs}, key=lambda x: str(x).casefold())
+            # เรียงลำดับ: ส่งรายการแบบเรียงตามตัวอักษร (ไม่บอกลำดับที่ถูก)
+            if clean_act.get("type") == "ordering":
+                items = clean_act.pop("items", None) or []
+                clean_act["shuffled_items"] = sorted(items, key=lambda x: str(x).casefold())
             cleaned.append(clean_act)
         data["activities_data"] = cleaned
         return data
@@ -872,6 +912,32 @@ class ExerciseService:
                 # Missions receive full score if student attempted or submitted required deliverables
                 if user_ans is not None and str(user_ans).strip():
                     is_correct = True
+
+            elif act_type == "matching":
+                # คำตอบ: {"ฝั่งซ้าย": "ฝั่งขวา"} ให้คะแนนตามสัดส่วนคู่ที่ถูก
+                pairs = act.get("pairs") or []
+                answer_map = {}
+                if isinstance(user_ans, dict):
+                    answer_map = {str(k).strip().casefold(): str(v).strip().casefold() for k, v in user_ans.items() if v is not None}
+                correct_pairs = sum(
+                    1 for p in pairs
+                    if answer_map.get(str(p.get("left")).strip().casefold()) == str(p.get("right")).strip().casefold()
+                )
+                if pairs:
+                    is_correct = correct_pairs == len(pairs)
+                    item_score = round(max_act_score * correct_pairs / len(pairs), 2)
+
+            elif act_type == "ordering":
+                # คำตอบ: รายการเรียงตามที่ผู้เรียนจัด ให้คะแนนตามสัดส่วนตำแหน่งที่ถูก
+                items = act.get("items") or []
+                given = [str(x).strip().casefold() for x in user_ans] if isinstance(user_ans, list) else []
+                correct_pos = sum(
+                    1 for i, x in enumerate(items)
+                    if i < len(given) and given[i] == str(x).strip().casefold()
+                )
+                if items:
+                    is_correct = correct_pos == len(items) and len(given) == len(items)
+                    item_score = round(max_act_score * correct_pos / len(items), 2)
 
             if is_correct:
                 item_score = max_act_score

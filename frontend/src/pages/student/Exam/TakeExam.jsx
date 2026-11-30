@@ -26,6 +26,8 @@ import ExamResultCard from "../../../features/quizzes/components/ExamResultCard"
 import ExamReviewSection from "../../../features/quizzes/components/ExamReviewSection";
 import ExerciseTimer from "../../../features/exercises/components/ExerciseTimer";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
+import ShortAnswerQuestion from "../../../features/quizzes/components/ShortAnswerQuestion";
+import QuestionMedia from "../../../features/quizzes/components/QuestionMedia";
 
 /**
  * TakeExam Page Component
@@ -169,6 +171,8 @@ function TakeExam() {
           initialAnswers[q.question_id] = { rule: "", inputs: {}, action: "Pump ON" };
         } else if (q.question_type === "architecture_builder") {
           initialAnswers[q.question_id] = { nodes: [], connections: [] };
+        } else if (q.question_type === "short_answer") {
+          initialAnswers[q.question_id] = { text_answer: "" };
         }
       });
       setAnswers(initialAnswers);
@@ -249,6 +253,9 @@ function TakeExam() {
     if (q.question_type === "architecture_builder") {
       return Array.isArray(ans.connections) && ans.connections.length > 0;
     }
+    if (q.question_type === "short_answer") {
+      return Boolean((ans.text_answer || "").trim());
+    }
     return false;
   };
 
@@ -324,6 +331,12 @@ function TakeExam() {
             question_id: q.question_id,
             nodes: userAns.nodes || [],
             connections: userAns.connections || [],
+          };
+        }
+        if (q.question_type === "short_answer") {
+          return {
+            question_id: q.question_id,
+            text_answer: (userAns.text_answer || "").trim(),
           };
         }
         return { question_id: q.question_id };
@@ -635,7 +648,24 @@ function TakeExam() {
 
       {/* ส่วนแสดงคำถามปัจจุบัน */}
       {currentQ && (
-        <div className="transition-all duration-200">
+        <div className="transition-all duration-200 space-y-4">
+          {/* วิดีโอ / ตัวอย่างโค้ดประกอบคำถาม (Phase 2 ข้อ 10–11) */}
+          <QuestionMedia question={currentQ} />
+
+          {currentQ.question_type === "short_answer" && (
+            <ShortAnswerQuestion
+              question={currentQ}
+              questionIndex={currentQuestionIndex}
+              value={answers[currentQ.question_id]?.text_answer || ""}
+              onChange={(text) =>
+                setAnswers((prev) => ({
+                  ...prev,
+                  [currentQ.question_id]: { text_answer: text },
+                }))
+              }
+            />
+          )}
+
           {["multiple_choice", "true_false", "image_choice"].includes(
             currentQ.question_type
           ) && (

@@ -1,4 +1,5 @@
 import { LuCheck, LuX, LuInfo } from "react-icons/lu";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 
 /**
  * ExamReviewSection Component
@@ -111,6 +112,8 @@ function ExamReviewSection({ reviews = [] }) {
         return "จับคู่";
       case "ordering":
         return "เรียงลำดับ";
+      case "short_answer":
+        return "พิมพ์คำตอบ";
       case "scenario":
         return "สถานการณ์จำลอง (Scenario)";
       case "simulation":
@@ -162,7 +165,7 @@ function ExamReviewSection({ reviews = [] }) {
                     {item.image_url && (
                       <div className="mt-2.5 overflow-hidden rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] p-1.5 max-w-sm">
                         <img
-                          src={item.image_url}
+                          src={resolveMediaUrl(item.image_url)}
                           alt={`โจทย์ข้อที่ ${idx + 1}`}
                           className="max-h-48 w-auto rounded-lg object-contain"
                           loading="lazy"

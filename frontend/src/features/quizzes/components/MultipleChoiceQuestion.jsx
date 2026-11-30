@@ -1,4 +1,5 @@
 import { LuCircle, LuCircleDot, LuImage } from "react-icons/lu";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 
 /**
  * MultipleChoiceQuestion Component
@@ -52,7 +53,7 @@ function MultipleChoiceQuestion({
         {question.image_url && (
           <div className="mt-3 overflow-hidden rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] p-2 flex justify-center">
             <img
-              src={question.image_url}
+              src={resolveMediaUrl(question.image_url)}
               alt={`โจทย์ข้อที่ ${questionIndex + 1}`}
               className="max-h-72 w-auto max-w-full rounded-lg object-contain shadow-2xs"
               loading="lazy"
@@ -91,7 +92,7 @@ function MultipleChoiceQuestion({
               {opt.image_url && (
                 <div className="w-full mb-3 overflow-hidden rounded-lg border border-[#E5E9E7] bg-[#FAFAFA] p-1.5 flex items-center justify-center">
                   <img
-                    src={opt.image_url}
+                    src={resolveMediaUrl(opt.image_url)}
                     alt={opt.option_text || `ตัวเลือก ${choiceLetter}`}
                     className="h-36 sm:h-40 w-full object-contain rounded-md"
                     loading="lazy"

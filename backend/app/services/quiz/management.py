@@ -112,6 +112,48 @@ def list_quiz_attempts_service(
     return results, "Attempts retrieved successfully.", 200
 
 
+# ชนิดคำถามที่สร้าง/แก้ไขผ่านหน้าเว็บได้ (Phase 2 ข้อ 8 เพิ่ม short_answer)
+EDITABLE_QUESTION_TYPES = ["multiple_choice", "true_false", "matching", "ordering", "image_choice", "short_answer"]
+CODE_LANGUAGES = {"plaintext", "python", "javascript", "c", "cpp", "java", "html", "css", "json", "sql", "bash", "arduino"}
+
+
+def _clean_question_media(data: dict, partial: bool = False) -> tuple[dict, str]:
+    """ตรวจลิงก์วิดีโอและตัวอย่างโค้ดของคำถาม (Phase 2 ข้อ 10–11) คืน (ค่าที่จะบันทึก, ข้อความผิดพลาด)"""
+    out = {}
+    if not partial or "video_url" in data:
+        ok, video_url, message = clean_optional_text(data.get("video_url"), "ลิงก์วิดีโอ", 500)
+        if not ok:
+            return {}, message
+        if video_url and not (video_url.startswith(("https://", "http://")) or video_url.startswith("/")):
+            return {}, "ลิงก์วิดีโอต้องขึ้นต้นด้วย https:// เช่น ลิงก์ YouTube หรือไฟล์ .mp4"
+        if video_url and video_url.lower().startswith("javascript:"):
+            return {}, "ลิงก์วิดีโอไม่ถูกต้อง"
+        out["video_url"] = video_url
+    if not partial or "code_snippet" in data:
+        ok, code, message = clean_optional_text(data.get("code_snippet"), "ตัวอย่างโค้ด", 10000)
+        if not ok:
+            return {}, message
+        out["code_snippet"] = code
+    if not partial or "code_language" in data:
+        lang = (data.get("code_language") or "plaintext")
+        if not isinstance(lang, str) or lang.strip().lower() not in CODE_LANGUAGES:
+            return {}, "ภาษาของตัวอย่างโค้ดไม่รองรับ"
+        out["code_language"] = lang.strip().lower()
+    return out, ""
+
+
+def _validate_short_answer_options(raw_options: list) -> str:
+    """คำถามแบบข้อความต้องมีคำตอบที่ยอมรับอย่างน้อย 1 คำตอบ"""
+    texts = []
+    for item in raw_options:
+        text = item.get("option_text") or item.get("text") if isinstance(item, dict) else item
+        if isinstance(text, str) and text.strip():
+            texts.append(text.strip())
+    if not texts:
+        return "คำถามแบบข้อความต้องกำหนดคำตอบที่ถูกอย่างน้อย 1 คำตอบ"
+    return ""
+
+
 def _resolve_lesson_for_course(lesson_raw, classroom_id: uuid.UUID) -> tuple[Lesson | None, str]:
     """แปลง lesson_id และตรวจว่าบทเรียนอยู่ในคอร์สเดียวกับแบบทดสอบ (แบบทดสอบท้ายบท, ข้อ 15)"""
     if lesson_raw in (None, ""):
@@ -373,8 +415,12 @@ def add_question_to_quiz_service(
     if not isinstance(raw_type, str):
         return None, "ประเภทคำถามไม่ถูกต้อง", 400
     q_type = raw_type.lower().strip()
-    if q_type not in ["multiple_choice", "true_false", "matching", "ordering", "image_choice"]:
-        return None, f"Invalid question_type '{q_type}'.", 400
+    if q_type not in EDITABLE_QUESTION_TYPES:
+        return None, f"ไม่รองรับประเภทคำถาม '{q_type}'", 400
+
+    media, message = _clean_question_media(data)
+    if message:
+        return None, message, 400
 
     ok, explanation, message = clean_optional_text(data.get("explanation"), "คำอธิบายเฉลย", 5000)
     if not ok:
@@ -388,6 +434,10 @@ def add_question_to_quiz_service(
     raw_options = data.get("options") or []
     if not isinstance(raw_options, list) or len(raw_options) > 20:
         return None, "ตัวเลือกคำตอบต้องเป็นรายการ และมีได้ไม่เกิน 20 ข้อ", 400
+    if q_type == "short_answer":
+        message = _validate_short_answer_options(raw_options)
+        if message:
+            return None, message, 400
 
     order_no = data.get("order_no")
     if order_no is None:
@@ -401,6 +451,7 @@ def add_question_to_quiz_service(
             image_url=image_url,
             points=points_val,
             explanation=explanation,
+            **media,
         )
         db.session.add(new_question)
         db.session.flush()
@@ -412,16 +463,17 @@ def add_question_to_quiz_service(
         )
         db.session.add(qq_map)
 
+        q_type_for_options = q_type
         for idx, opt_item in enumerate(raw_options):
             opt_img = None
             if isinstance(opt_item, dict):
                 opt_text = opt_item.get("option_text") or opt_item.get("text") or ""
                 opt_img = opt_item.get("image_url")
-                is_correct = bool(opt_item.get("is_correct", False))
+                is_correct = bool(opt_item.get("is_correct", False)) or q_type_for_options == "short_answer"
                 opt_order = opt_item.get("order_no", idx + 1)
             elif isinstance(opt_item, str):
                 opt_text = opt_item
-                is_correct = False
+                is_correct = q_type_for_options == "short_answer"
                 opt_order = idx + 1
             else:
                 continue
@@ -481,9 +533,15 @@ def update_question_service(
         if not isinstance(raw_type, str):
             return None, "ประเภทคำถามไม่ถูกต้อง", 400
         q_type = raw_type.lower().strip()
-        if q_type not in ["multiple_choice", "true_false", "matching", "ordering", "image_choice"]:
-            return None, f"Invalid question_type '{q_type}'.", 400
+        if q_type not in EDITABLE_QUESTION_TYPES:
+            return None, f"ไม่รองรับประเภทคำถาม '{q_type}'", 400
         question.question_type = q_type
+
+    media, message = _clean_question_media(data, partial=True)
+    if message:
+        return None, message, 400
+    for key, value in media.items():
+        setattr(question, key, value)
 
     if "image_url" in data:
         ok, img, message = clean_optional_text(data.get("image_url"), "ลิงก์รูปภาพ", 500)
@@ -507,17 +565,22 @@ def update_question_service(
         raw_options = data.get("options") or []
         if not isinstance(raw_options, list) or len(raw_options) > 20:
             return None, "ตัวเลือกคำตอบต้องเป็นรายการ และมีได้ไม่เกิน 20 ข้อ", 400
+        if (question.question_type or "") == "short_answer":
+            message = _validate_short_answer_options(raw_options)
+            if message:
+                return None, message, 400
         QuestionOption.query.filter_by(question_id=question_id).delete()
+        q_type_for_options = (question.question_type or "").lower()
         for idx, opt_item in enumerate(raw_options):
             opt_img = None
             if isinstance(opt_item, dict):
                 opt_text = opt_item.get("option_text") or opt_item.get("text") or ""
                 opt_img = opt_item.get("image_url")
-                is_correct = bool(opt_item.get("is_correct", False))
+                is_correct = bool(opt_item.get("is_correct", False)) or q_type_for_options == "short_answer"
                 opt_order = opt_item.get("order_no", idx + 1)
             elif isinstance(opt_item, str):
                 opt_text = opt_item
-                is_correct = False
+                is_correct = q_type_for_options == "short_answer"
                 opt_order = idx + 1
             else:
                 continue
