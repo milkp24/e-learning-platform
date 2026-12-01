@@ -104,6 +104,17 @@ class TestExerciseScopeAndLock(unittest.TestCase):
         res = self.client.post(f"/api/v1/exercises/{self.ex2.exercise_id}/start", headers=self.h_student)
         self.assertIn(res.status_code, (200, 201), res.get_json())
 
+    def test_06_manage_list_has_course_lesson_and_stats(self):
+        """หน้าจัดการแบบฝึกหัด (1.1): ชื่อคอร์ส/บท และสรุปผู้ทำ/ผ่าน/ไม่ผ่าน"""
+        self.client.post(f"/api/v1/exercises/{self.ex1.exercise_id}/start", headers=self.h_student)
+        self.client.post(f"/api/v1/exercises/{self.ex1.exercise_id}/submit", headers=self.h_student, json={"answers": {}})
+        rows = {e["title"]: e for e in self.client.get("/api/v1/exercises?scope=manage", headers=self.h_owner).get_json()["exercises"]}
+        ex1 = rows["แบบฝึกหัดบท 1"]
+        self.assertEqual(ex1["course_title"], "คอร์สแบบฝึกหัด")
+        self.assertEqual(ex1["lesson_title"], "บทที่ 1")
+        self.assertGreaterEqual(ex1["stats"]["submissions"], 1)
+        self.assertEqual(ex1["stats"]["learners"], 1)
+
     def test_05_first_lesson_exercise_is_open(self):
         res = self.client.post(f"/api/v1/exercises/{self.ex1.exercise_id}/start", headers=self.h_student)
         self.assertIn(res.status_code, (200, 201), res.get_json())

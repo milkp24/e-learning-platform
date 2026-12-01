@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { LuX } from "react-icons/lu";
 import LessonSelect from "./LessonSelect";
+import QuizScheduleFields from "./QuizScheduleFields";
+import { fromLocalInput } from "../../../../features/quizzes/utils/availability";
+import { notify } from "../../../../store/useToastStore";
 
 /**
  * CreateQuizModal Component
@@ -22,12 +25,19 @@ function CreateQuizModal({
   const [passingScore, setPassingScore] = useState(70);
   const [maxAttempts, setMaxAttempts] = useState("");
   const [timeLimit, setTimeLimit] = useState("");
+  const [openAt, setOpenAt] = useState("");
+  const [closeAt, setCloseAt] = useState("");
 
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim() || !courseId) return;
+
+    if (openAt && closeAt && openAt >= closeAt) {
+      notify.error("วันปิดแบบทดสอบต้องอยู่หลังวันเปิด");
+      return;
+    }
 
     onSubmit({
       title: title.trim(),
@@ -37,6 +47,8 @@ function CreateQuizModal({
       passing_score: Number(passingScore) || 70,
       max_attempts: maxAttempts ? Number(maxAttempts) : null,
       time_limit_minutes: timeLimit ? Number(timeLimit) : null,
+      available_from: fromLocalInput(openAt),
+      available_until: fromLocalInput(closeAt),
     });
   };
 
@@ -159,6 +171,9 @@ function CreateQuizModal({
               />
             </div>
           </div>
+
+          {/* ช่วงเวลาเปิด/ปิดแบบทดสอบ */}
+          <QuizScheduleFields from={openAt} until={closeAt} onFromChange={setOpenAt} onUntilChange={setCloseAt} />
 
           <div className="flex justify-end gap-3 pt-3 border-t border-[#E5E9E7]">
             <button

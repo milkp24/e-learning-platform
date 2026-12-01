@@ -35,6 +35,8 @@ function ManageExercises() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [courseFilter, setCourseFilter] = useState("all");
+  const [lessonFilter, setLessonFilter] = useState("all");
 
   // State สำหรับการลบแบบฝึกหัด
   const [deletingExercise, setDeletingExercise] = useState(null);
@@ -76,13 +78,24 @@ function ManageExercises() {
   };
 
   // กรองรายการ
+  // ตัวเลือกหลักสูตรและบทเรียนจากแบบฝึกหัดที่ผู้ใช้จัดการได้ (Phase 2 หน้าจัดการแบบฝึกหัด 1.1)
+  const courseOptions = [...new Map(
+    exercises.filter((e) => e.course_id).map((e) => [e.course_id, e.course_title || "-"])
+  ).entries()];
+  const lessonOptions = [...new Map(
+    exercises
+      .filter((e) => courseFilter === "all" || e.course_id === courseFilter)
+      .map((e) => [e.lesson_id, `${e.lesson_sequence_no ? `บทที่ ${e.lesson_sequence_no}: ` : ""}${e.lesson_title || "-"}`])
+  ).entries()];
+
   const filteredExercises = exercises.filter((ex) => {
-    const matchesSearch =
-      (ex.title || "").toLowerCase().includes(search.toLowerCase()) ||
-      (ex.instructions || "").toLowerCase().includes(search.toLowerCase());
-    const matchesStatus =
-      statusFilter === "all" || ex.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const term = search.trim().toLowerCase();
+    const text = `${ex.title || ""} ${ex.instructions || ""} ${ex.course_title || ""} ${ex.lesson_title || ""}`.toLowerCase();
+    if (term && !text.includes(term)) return false;
+    if (statusFilter !== "all" && ex.status !== statusFilter) return false;
+    if (courseFilter !== "all" && ex.course_id !== courseFilter) return false;
+    if (lessonFilter !== "all" && ex.lesson_id !== lessonFilter) return false;
+    return true;
   });
 
   // คำนวณ Metrics สถิติ
@@ -152,22 +165,48 @@ function ManageExercises() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาชื่อแบบฝึกหัด..."
+            placeholder="ค้นหาชื่อแบบฝึกหัด หลักสูตร หรือบทเรียน..."
             className="w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none"
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <LuFilter className="h-4 w-4 text-[#6B7773]" />
           <select
+            value={courseFilter}
+            onChange={(e) => {
+              setCourseFilter(e.target.value);
+              setLessonFilter("all");
+            }}
+            aria-label="กรองตามหลักสูตร"
+            className="rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:outline-none"
+          >
+            <option value="all">ทุกหลักสูตร</option>
+            {courseOptions.map(([id, title]) => (
+              <option key={id} value={id}>{title}</option>
+            ))}
+          </select>
+          <select
+            value={lessonFilter}
+            onChange={(e) => setLessonFilter(e.target.value)}
+            aria-label="กรองตามบทเรียน"
+            className="rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:outline-none"
+          >
+            <option value="all">ทุกบทเรียน</option>
+            {lessonOptions.map(([id, title]) => (
+              <option key={id} value={id}>{title}</option>
+            ))}
+          </select>
+          <select
+            aria-label="กรองตามสถานะ"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:outline-none"
           >
             <option value="all">สถานะทั้งหมด</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
+            <option value="published">เผยแพร่แล้ว</option>
+            <option value="draft">ฉบับร่าง</option>
+            <option value="archived">เก็บถาวร</option>
           </select>
         </div>
       </div>
@@ -212,10 +251,10 @@ function ManageExercises() {
             <thead className="border-b border-[#E5E9E7] bg-[#FAFAFA] text-[#6B7773] uppercase tracking-wider font-semibold">
               <tr>
                 <th className="px-5 py-3.5">ชื่อแบบฝึกหัด</th>
-                <th className="px-4 py-3.5">ประเภท</th>
+                <th className="px-4 py-3.5">หลักสูตร / บทเรียน</th>
                 <th className="px-4 py-3.5 text-center">คะแนนเต็ม</th>
-                <th className="px-4 py-3.5 text-center">รางวัล XP</th>
                 <th className="px-4 py-3.5 text-center">เวลา / ครั้ง</th>
+                <th className="px-4 py-3.5">ผลการทำ</th>
                 <th className="px-4 py-3.5 text-center">สถานะ</th>
                 <th className="px-5 py-3.5 text-right">การจัดการ</th>
               </tr>
@@ -244,20 +283,18 @@ function ManageExercises() {
                     </div>
                   </td>
 
-                  <td className="px-4 py-4">
-                    <span className="rounded-lg bg-[#FAFAFA] border border-[#E5E9E7] px-2 py-1 text-[11px] font-mono text-[#6B7773]">
-                      {ex.exercise_type}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-4 text-center font-mono font-bold">
-                    {ex.total_score}
+                  <td className="px-4 py-4 text-[11px]">
+                    <div className="font-semibold text-[#26332F]">{ex.course_title || "-"}</div>
+                    <div className="text-[#6B7773]">
+                      {ex.lesson_sequence_no ? `บทที่ ${ex.lesson_sequence_no}: ` : ""}
+                      {ex.lesson_title || "-"}
+                    </div>
                   </td>
 
                   <td className="px-4 py-4 text-center">
-                    <span className="inline-flex items-center gap-1 font-mono font-bold text-amber-800">
-                      <LuAward className="h-3.5 w-3.5" />
-                      +{ex.xp_reward}
+                    <div className="font-mono font-bold">{ex.total_score}</div>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-amber-800">
+                      <LuAward className="h-3 w-3" />+{ex.xp_reward} XP
                     </span>
                   </td>
 
@@ -268,15 +305,23 @@ function ManageExercises() {
                     </div>
                   </td>
 
+                  <td className="px-4 py-4 text-[11px] whitespace-nowrap">
+                    <div className="text-[#26332F]">ส่งแล้ว {ex.stats?.submissions ?? 0} ครั้ง</div>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <span className="text-emerald-700">ผ่าน {ex.stats?.passed ?? 0}</span>
+                      <span className="text-rose-700">ไม่ผ่าน {ex.stats?.failed ?? 0}</span>
+                    </div>
+                  </td>
+
                   <td className="px-4 py-4 text-center">
                     <span
                       className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                         ex.status === "published"
                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : "bg-gray-100 text-gray-700 border border-gray-200"
+                          : "bg-amber-50 text-amber-800 border border-amber-200"
                       }`}
                     >
-                      {ex.status}
+                      {ex.status === "published" ? "เผยแพร่แล้ว" : ex.status === "draft" ? "ฉบับร่าง" : ex.status === "archived" ? "เก็บถาวร" : ex.status}
                     </span>
                   </td>
 

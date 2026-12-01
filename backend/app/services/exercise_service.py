@@ -327,6 +327,28 @@ class ExerciseService:
         data["activities_data"] = cleaned
         return data
 
+    @staticmethod
+    def _attempt_stats(exercise_ids: list) -> dict:
+        """{exercise_id: {submissions, learners, passed, failed}} ผ่าน = ครั้งที่ดีที่สุดได้ >= 50% (เกณฑ์เดียวกับตอนส่ง)"""
+        if not exercise_ids:
+            return {}
+        totals = {e.exercise_id: float(e.total_score or 0) for e in Exercise.query.filter(Exercise.exercise_id.in_(exercise_ids))}
+        best = {}
+        subs = {}
+        for a in ExerciseAttempt.query.filter(ExerciseAttempt.exercise_id.in_(exercise_ids),
+                                              ExerciseAttempt.status.in_(["completed", "expired"])):
+            subs[a.exercise_id] = subs.get(a.exercise_id, 0) + 1
+            total = totals.get(a.exercise_id) or 0
+            pct = (float(a.score or 0) / total * 100) if total > 0 else 100.0
+            passed = pct >= 50.0 and a.status == "completed"
+            key = (a.exercise_id, a.user_id)
+            best[key] = best.get(key, False) or passed
+        out = {eid: {"submissions": subs.get(eid, 0), "learners": 0, "passed": 0, "failed": 0} for eid in exercise_ids}
+        for (eid, _uid), passed in best.items():
+            out[eid]["learners"] += 1
+            out[eid]["passed" if passed else "failed"] += 1
+        return out
+
     @classmethod
     def list_exercises(cls, lesson_id: str | None = None, classroom_id: str | None = None, user: User | None = None, manage_only: bool = False) -> list:
         """Query exercises filtered by lesson or classroom.
@@ -349,9 +371,20 @@ class ExerciseService:
                 return []
 
         results = []
-        for ex in query.order_by(Exercise.created_at.desc()).all():
+        rows = query.order_by(Exercise.created_at.desc()).all()
+        managed_ids = [ex.exercise_id for ex in rows if cls.check_manage_permission(ex, user)]
+        stats = cls._attempt_stats(managed_ids)
+        for ex in rows:
             if cls.check_manage_permission(ex, user):
-                results.append(ex.to_dict())
+                d = ex.to_dict()
+                classroom = cls.get_exercise_classroom(ex)
+                # Phase 2 (หน้าจัดการแบบฝึกหัด 1.1): ชื่อคอร์ส/บท และสรุปผู้ทำ/ผ่าน/ไม่ผ่าน
+                d["lesson_title"] = ex.lesson.title if ex.lesson else None
+                d["lesson_sequence_no"] = ex.lesson.sequence_no if ex.lesson else None
+                d["course_id"] = str(classroom.classroom_id) if classroom else None
+                d["course_title"] = classroom.title if classroom else None
+                d["stats"] = stats.get(ex.exercise_id, {"submissions": 0, "learners": 0, "passed": 0, "failed": 0})
+                results.append(d)
                 continue
             if manage_only:
                 continue

@@ -67,6 +67,14 @@ class Quiz(db.Model):
         return data
 
 
+def _iso_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.isoformat()
+
+
 class QuizCondition(db.Model):
     """Quiz rules, passing score, time limits, and attempt limits (Module 8.3)."""
 
@@ -95,6 +103,30 @@ class QuizCondition(db.Model):
         db.Numeric(5, 2),
         nullable=True
     )
+    # Phase 2 (เงื่อนไขแบบทดสอบ 1.3): ช่วงเวลาเปิดให้ทำ ว่าง = ไม่จำกัด
+    available_from = db.Column(
+        db.DateTime(timezone=True),
+        nullable=True
+    )
+    available_until = db.Column(
+        db.DateTime(timezone=True),
+        nullable=True
+    )
+
+    def availability(self, now=None) -> str:
+        """สถานะช่วงเวลาเปิดทำ: open / not_yet_open / closed"""
+        now = now or datetime.now(timezone.utc)
+        start = self.available_from
+        end = self.available_until
+        if start is not None and start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end is not None and end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        if start and now < start:
+            return "not_yet_open"
+        if end and now > end:
+            return "closed"
+        return "open"
 
     def to_dict(self) -> dict:
         return {
@@ -103,6 +135,9 @@ class QuizCondition(db.Model):
             "max_attempts": self.max_attempts,
             "time_limit_minutes": self.time_limit_minutes,
             "passing_score": float(self.passing_score) if self.passing_score is not None else None,
+            "available_from": _iso_utc(self.available_from),
+            "available_until": _iso_utc(self.available_until),
+            "availability": self.availability(),
         }
 
 

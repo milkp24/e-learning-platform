@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import QuizzesHeader from "./components/QuizzesHeader";
 import QuizzesMetricsSection from "./components/QuizzesMetricsSection";
 import QuizzesFilters from "./components/QuizzesFilters";
@@ -21,9 +21,12 @@ import { notify } from "../../../store/useToastStore";
  */
 function Quizzes() {
   const navigate = useNavigate();
+  const resultsBase = useLocation().pathname.startsWith("/admin") ? "/admin/quiz-results" : "/instructor/quiz-results";
   const [quizzes, setQuizzes] = useState([]);
   const [courses, setCourses] = useState([]);
   const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -65,9 +68,12 @@ function Quizzes() {
 
   // กรองตามการค้นหา
   const filteredQuizzes = quizzes.filter((q) => {
-    const titleMatch = (q.title || "").toLowerCase().includes(search.toLowerCase());
-    const courseMatch = (q.course_title || q.course || "").toLowerCase().includes(search.toLowerCase());
-    return titleMatch || courseMatch;
+    const term = search.trim().toLowerCase();
+    const text = `${q.title || ""} ${q.course_title || ""} ${q.lesson_title || ""}`.toLowerCase();
+    if (term && !text.includes(term)) return false;
+    if (courseFilter !== "all" && q.course_id !== courseFilter) return false;
+    if (availabilityFilter !== "all" && (q.condition?.availability || "open") !== availabilityFilter) return false;
+    return true;
   });
 
   // คำนวณสถิติภาพรวม
@@ -143,7 +149,15 @@ function Quizzes() {
       />
 
       {/* 3. Search Bar */}
-      <QuizzesFilters search={search} onSearchChange={setSearch} />
+      <QuizzesFilters
+        search={search}
+        onSearchChange={setSearch}
+        courses={courses}
+        courseId={courseFilter}
+        onCourseChange={setCourseFilter}
+        availability={availabilityFilter}
+        onAvailabilityChange={setAvailabilityFilter}
+      />
 
       {/* Error Alert */}
       {error && (
@@ -164,6 +178,7 @@ function Quizzes() {
           onEditQuiz={(q) => setEditingQuiz(q)}
           onDeleteQuiz={(q) => setDeletingQuiz(q)}
           onViewAttempts={(q) => setViewAttemptsQuiz(q)}
+          onViewResults={(q) => navigate(`${resultsBase}?quiz=${q.quiz_id}`)}
           onTakeQuiz={handleTakeQuiz}
         />
       )}

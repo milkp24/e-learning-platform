@@ -117,7 +117,14 @@ def start_attempt_endpoint(quiz_id):
         if status_code == 400:
             body["code"] = "MAX_ATTEMPTS_REACHED"
         elif status_code == 403:
-            body["code"] = "QUIZ_LOCKED" if "ล็อก" in msg else "NOT_ENROLLED"
+            if "ล็อก" in msg:
+                body["code"] = "QUIZ_LOCKED"
+            elif "ยังไม่เปิด" in msg:
+                body["code"] = "QUIZ_NOT_OPEN"
+            elif "ปิดแล้ว" in msg:
+                body["code"] = "QUIZ_CLOSED"
+            else:
+                body["code"] = "NOT_ENROLLED"
         return jsonify(body), status_code
 
     return jsonify({"message": msg, "attempt": data}), status_code
@@ -178,6 +185,18 @@ def get_latest_quiz_result_endpoint(quiz_id):
         return jsonify({"error": "Not Found" if status_code == 404 else "Error", "message": msg}), status_code
 
     return jsonify(data), status_code
+
+
+@quizzes_bp.route("/quizzes/<quiz_id>/report", methods=["GET"])
+@roles_required("instructor", "admin")
+def quiz_report_endpoint(quiz_id):
+    """หน้าผลการทดสอบ: ภาพรวม, สรุปรายบุคคล, สถิติรายข้อ (ผู้สอนเจ้าของคอร์สและผู้ดูแล)"""
+    from app.services.quiz.report import quiz_report
+    user = get_current_user()
+    data, msg, status_code = quiz_report(quiz_id, user)
+    if data is None:
+        return jsonify({"error": "Error", "message": msg}), status_code
+    return jsonify(data), 200
 
 
 @quizzes_bp.route("/quizzes/<quiz_id>/attempts/<attempt_id>", methods=["GET"])

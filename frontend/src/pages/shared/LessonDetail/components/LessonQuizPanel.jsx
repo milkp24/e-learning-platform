@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LuClipboardCheck, LuPlay, LuClock } from "react-icons/lu";
 import quizService from "../../../../features/quizzes/services/quizService";
+import { availabilityText } from "../../../../features/quizzes/utils/availability";
 
 /**
  * LessonQuizPanel — แบบทดสอบท้ายบทของบทเรียนนี้ (Phase 2 ข้อ 15, UAT-046)
@@ -9,7 +10,7 @@ import quizService from "../../../../features/quizzes/services/quizService";
  * ถ้าบทยังไม่เรียนจบ จะแสดงข้อความชวนให้เรียนให้จบก่อน แต่ยังกดเข้าได้
  * (บทถัดไปปลดล็อกเมื่อกดปุ่ม "เรียนจบแล้ว" เท่านั้น สอบผ่านไม่นับเป็นการจบบท — Phase 2 I-01)
  */
-function LessonQuizPanel({ classroomId, lessonId, isCompleted = false }) {
+function LessonQuizPanel({ classroomId, lessonId, isCompleted = false, canManage = false }) {
   const [quizzes, setQuizzes] = useState([]);
 
   useEffect(() => {
@@ -43,6 +44,8 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false }) {
       <div className="space-y-2">
         {quizzes.map((quiz) => {
           const cond = quiz.condition || {};
+          const availability = cond.availability || "open";
+          const period = availabilityText(cond);
           return (
             <div
               key={quiz.quiz_id}
@@ -64,7 +67,13 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false }) {
                     </>
                   ) : null}
                 </p>
+                {period && <p className="text-[11px] text-[#6B7773] mt-0.5">ช่วงเวลาทำ: {period}</p>}
               </div>
+              {availability !== "open" && !canManage ? (
+                <span className="inline-flex items-center justify-center rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#6B7773]">
+                  {availability === "closed" ? "ปิดแล้ว" : "ยังไม่เปิดให้ทำ"}
+                </span>
+              ) : (
               <Link
                 to={`/classrooms/${classroomId}/quizzes/${quiz.quiz_id}`}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#004643] px-4 py-2 text-xs font-bold text-white hover:bg-[#003835] transition shadow-2xs"
@@ -72,6 +81,7 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false }) {
                 <LuPlay className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>ทำแบบทดสอบ</span>
               </Link>
+              )}
             </div>
           );
         })}

@@ -503,6 +503,7 @@ function LessonDetail() {
           classroomId={classroomId}
           lessonId={lessonId}
           isCompleted={!lessonProgress.isTracked || lessonProgress.isCompleted}
+          canManage={isOwnerOrAdmin}
         />
       )}
 

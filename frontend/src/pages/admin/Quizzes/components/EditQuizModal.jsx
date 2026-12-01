@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { LuX } from "react-icons/lu";
 import LessonSelect from "./LessonSelect";
+import QuizScheduleFields from "./QuizScheduleFields";
+import { fromLocalInput, toLocalInput } from "../../../../features/quizzes/utils/availability";
+import { notify } from "../../../../store/useToastStore";
 
 /**
  * EditQuizModal Component
@@ -19,6 +22,8 @@ function EditQuizModal({
   const [passingScore, setPassingScore] = useState(70);
   const [maxAttempts, setMaxAttempts] = useState("");
   const [timeLimit, setTimeLimit] = useState("");
+  const [openAt, setOpenAt] = useState("");
+  const [closeAt, setCloseAt] = useState("");
   const [lessonId, setLessonId] = useState("");
 
   useEffect(() => {
@@ -29,6 +34,8 @@ function EditQuizModal({
       setMaxAttempts(quiz.condition?.max_attempts ?? "");
       setTimeLimit(quiz.condition?.time_limit_minutes ?? "");
       setLessonId(quiz.lesson_id || "");
+      setOpenAt(toLocalInput(quiz.condition?.available_from));
+      setCloseAt(toLocalInput(quiz.condition?.available_until));
     }
   }, [quiz]);
 
@@ -38,6 +45,11 @@ function EditQuizModal({
     e.preventDefault();
     if (!title.trim()) return;
 
+    if (openAt && closeAt && openAt >= closeAt) {
+      notify.error("วันปิดแบบทดสอบต้องอยู่หลังวันเปิด");
+      return;
+    }
+
     onSubmit({
       title: title.trim(),
       description: description.trim() || null,
@@ -45,6 +57,8 @@ function EditQuizModal({
       passing_score: Number(passingScore) || 70,
       max_attempts: maxAttempts ? Number(maxAttempts) : null,
       time_limit_minutes: timeLimit ? Number(timeLimit) : null,
+      available_from: fromLocalInput(openAt),
+      available_until: fromLocalInput(closeAt),
     });
   };
 
@@ -143,6 +157,9 @@ function EditQuizModal({
               />
             </div>
           </div>
+
+          {/* ช่วงเวลาเปิด/ปิดแบบทดสอบ */}
+          <QuizScheduleFields from={openAt} until={closeAt} onFromChange={setOpenAt} onUntilChange={setCloseAt} />
 
           <div className="flex justify-end gap-3 pt-3 border-t border-[#E5E9E7]">
             <button

@@ -69,6 +69,13 @@ def validate_user_quiz_access(quiz: Quiz, user: User) -> tuple[bool, str, int]:
     return False, "กรุณาลงทะเบียนเรียนคอร์สนี้ก่อนทำแบบทดสอบ", 403
 
 
+def _can_manage_quiz(quiz, user) -> bool:
+    if user.has_role("admin") or user.has_role("super_admin"):
+        return True
+    course = quiz.course or (quiz.lesson.classroom if quiz.lesson else None)
+    return bool(course and str(course.instructor_id) == str(user.user_id))
+
+
 def start_quiz_attempt(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tuple[dict | None, str, int]:
     """
     เริ่มทำข้อสอบ (Create QuizAttempt status='in_progress')
@@ -86,6 +93,14 @@ def start_quiz_attempt(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tuple[dict | N
     has_access, err_msg, status_code = validate_user_quiz_access(quiz, user)
     if not has_access:
         return None, err_msg, status_code
+
+    # ช่วงเวลาเปิดทำ (ผู้สอนเจ้าของคอร์สและ Admin ทดลองทำได้เสมอ)
+    if quiz.condition and not _can_manage_quiz(quiz, user):
+        state = quiz.condition.availability()
+        if state == "not_yet_open":
+            return None, "แบบทดสอบนี้ยังไม่เปิดให้ทำ กรุณารอถึงวันเปิด", 403
+        if state == "closed":
+            return None, "แบบทดสอบนี้ปิดแล้ว ไม่สามารถเริ่มทำได้", 403
 
     # แบบทดสอบท้ายบท: ผู้เรียนต้องเรียนบทก่อนหน้าให้จบก่อน (ผู้สอนเจ้าของคอร์สและ Admin ผ่านเสมอ)
     if quiz.lesson:

@@ -222,15 +222,14 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
       ],
     },
     {
-      title: "การติดตามและประเมินผล",
+      title: "การจัดการการเรียนรู้",
       hasDivider: true,
       items: [
         {
-          label: "นักเรียน & ความคืบหน้า",
-          path: "/instructor/home",
-          hash: "#students",
-          icon: LuUsers,
-          type: "hash",
+          label: "แบบฝึกหัด",
+          path: "/instructor/exercises",
+          icon: LuCode,
+          type: "link",
         },
         {
           label: "แบบทดสอบ",
@@ -239,10 +238,22 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
           type: "link",
         },
         {
-          label: "แบบฝึกหัด",
-          path: "/instructor/exercises",
-          icon: LuCode,
+          label: "ผลการทดสอบ",
+          path: "/instructor/quiz-results",
+          icon: LuBarChart3,
           type: "link",
+        },
+      ],
+    },
+    {
+      title: "การติดตามและประเมินผล",
+      items: [
+        {
+          label: "นักเรียน & ความคืบหน้า",
+          path: "/instructor/home",
+          hash: "#students",
+          icon: LuUsers,
+          type: "hash",
         },
         {
           label: "รายงานผลการเรียน",
@@ -402,15 +413,21 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
           type: "link",
         },
         {
+          label: "แบบฝึกหัด",
+          path: "/admin/exercises",
+          icon: LuCode,
+          type: "link",
+        },
+        {
           label: "แบบทดสอบ",
           path: "/admin/quizzes",
           icon: LuClipboardList,
           type: "link",
         },
         {
-          label: "แบบฝึกหัด",
-          path: "/admin/exercises",
-          icon: LuCode,
+          label: "ผลการทดสอบ",
+          path: "/admin/quiz-results",
+          icon: LuBarChart3,
           type: "link",
         },
         {

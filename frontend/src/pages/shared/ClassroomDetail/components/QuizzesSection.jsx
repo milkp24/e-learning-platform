@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import useAuthStore from "../../../../store/useAuthStore";
+import { AVAILABILITY, availabilityText } from "../../../../features/quizzes/utils/availability";
 import {
   LuFileText,
   LuClock,
@@ -80,6 +81,8 @@ function QuizzesSection({
             const maxAttempts = cond.max_attempts;
             const duration = cond.time_limit_minutes;
             const qCount = quiz.questions_count ?? 0;
+            const availability = cond.availability || "open";
+            const period = availabilityText(cond);
 
             return (
               <div
@@ -94,6 +97,14 @@ function QuizzesSection({
                     <h4 className="font-bold text-sm sm:text-base text-[#26332F]">
                       {quiz.title}
                     </h4>
+                    {period && (
+                      <p className="text-[11px] text-[#6B7773] mt-0.5">
+                        <span className={`mr-1.5 inline-block rounded-full border px-1.5 py-px text-[10px] font-bold ${AVAILABILITY[availability]?.tone || ""}`}>
+                          {AVAILABILITY[availability]?.label}
+                        </span>
+                        {period}
+                      </p>
+                    )}
                     {quiz.lesson_title && (
                       <p className="text-[11px] font-semibold text-[#004643] mt-0.5">
                         แบบทดสอบท้ายบท
@@ -141,6 +152,11 @@ function QuizzesSection({
                       <LuLock className="h-4 w-4" aria-hidden="true" />
                       <span>ทำแบบทดสอบ</span>
                     </button>
+                  ) : availability !== "open" && !isOwnerOrAdmin ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#6B7773]">
+                      <LuClock className="h-4 w-4" aria-hidden="true" />
+                      <span>{availability === "closed" ? "ปิดแล้ว" : "ยังไม่เปิดให้ทำ"}</span>
+                    </span>
                   ) : quiz.is_locked && !isOwnerOrAdmin ? (
                     <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#6B7773]">
                       <LuLock className="h-4 w-4" aria-hidden="true" />

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 from flask import current_app
 from app.extensions import db
 from app.models.quiz import (
@@ -204,11 +205,20 @@ def list_quizzes_service(
             query = query.filter(Quiz.course_id.in_(enrolled_ids))
 
     quizzes = query.order_by(Quiz.created_at.desc()).all()
+    is_staff = user.has_role("admin") or user.has_role("super_admin") or user.has_role("instructor")
+    stats = {}
+    if is_staff:
+        from app.services.quiz.report import quiz_stats_map
+        stats = quiz_stats_map([q.quiz_id for q in quizzes])
     results = []
     for q in quizzes:
         d = q.to_dict(include_condition=True)
         d["questions_count"] = q.quiz_questions.count()
         d["course_title"] = q.course.title if q.course else "คอร์สเรียนทั่วไป"
+        d["lesson_title"] = q.lesson.title if q.lesson else None
+        if is_staff:
+            # สรุปผู้ส่ง/ผ่าน/ไม่ผ่าน สำหรับหน้าจัดการ (นับจากครั้งที่ดีที่สุดของแต่ละคน)
+            d["stats"] = stats.get(q.quiz_id)
         results.append(d)
     return results
 
@@ -292,6 +302,8 @@ def create_quiz_service(
             max_attempts=conditions.get("max_attempts"),
             time_limit_minutes=conditions.get("time_limit_minutes"),
             passing_score=conditions.get("passing_score", 70.0),
+            available_from=conditions.get("available_from"),
+            available_until=conditions.get("available_until"),
         )
         db.session.add(condition)
         record_audit(user, "QUIZ_CREATED", "quiz", new_quiz.quiz_id,
@@ -355,6 +367,13 @@ def update_quiz_service(
         quiz.condition.max_attempts = conditions["max_attempts"]
     if "time_limit_minutes" in conditions:
         quiz.condition.time_limit_minutes = conditions["time_limit_minutes"]
+    if "available_from" in conditions:
+        quiz.condition.available_from = conditions["available_from"]
+    if "available_until" in conditions:
+        quiz.condition.available_until = conditions["available_until"]
+    start, end = quiz.condition.available_from, quiz.condition.available_until
+    if start and end and (start if start.tzinfo else start.replace(tzinfo=timezone.utc)) >= (end if end.tzinfo else end.replace(tzinfo=timezone.utc)):
+        return None, "วันปิดแบบทดสอบต้องอยู่หลังวันเปิด", 400
 
     try:
         record_audit(user, "QUIZ_UPDATED", "quiz", quiz.quiz_id,
@@ -673,4 +692,22 @@ def _parse_quiz_conditions(data: dict):
         if not ok:
             return None, message
         values[key] = value
+    # วันเปิด/ปิดแบบทดสอบ (ISO 8601 เช่น 2026-12-01T09:00:00+07:00) ว่าง = ไม่จำกัด
+    for key, label in (("available_from", "วันเปิดแบบทดสอบ"), ("available_until", "วันปิดแบบทดสอบ")):
+        if key not in data:
+            continue
+        raw = data.get(key)
+        if raw in (None, ""):
+            values[key] = None
+            continue
+        try:
+            dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            return None, f"{label}ไม่ถูกต้อง กรุณาเลือกวันและเวลาใหม่"
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=7)))  # ไม่ระบุเขตเวลา = เวลาไทย
+        values[key] = dt.astimezone(timezone.utc)
+    start, end = values.get("available_from"), values.get("available_until")
+    if start and end and start >= end:
+        return None, "วันปิดแบบทดสอบต้องอยู่หลังวันเปิด"
     return values, None

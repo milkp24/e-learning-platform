@@ -118,6 +118,18 @@ const quizService = {
   /**
    * ดึงรายการประวัติการทำแบบทดสอบ
    */
+  // Phase 2 (ผลการทดสอบ 1.4): ภาพรวม รายบุคคล และรายข้อ (GET /quizzes/:id/report) เฉพาะผู้สอน/ผู้ดูแล
+  async getQuizReport(quizId) {
+    const response = await api.get(`/quizzes/${quizId}/report`);
+    return response.data;
+  },
+
+  // เฉลยของการทำครั้งที่ระบุ (GET /quizzes/:id/attempts/:attemptId/review)
+  async getAttemptReview(quizId, attemptId) {
+    const response = await api.get(`/quizzes/${quizId}/attempts/${attemptId}/review`);
+    return response.data;
+  },
+
   async getQuizAttempts(quizId) {
     const response = await api.get(`/quizzes/${quizId}/attempts`);
     return response.data;

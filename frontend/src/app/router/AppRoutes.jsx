@@ -40,6 +40,7 @@ import AdminSettings from "../../pages/admin/Settings";
 import AdminSecurity from "../../pages/admin/Security";
 import AdminReports from "../../pages/admin/Reports";
 import AdminAuditLog from "../../pages/admin/AuditLog";
+import QuizResults from "../../pages/admin/QuizResults";
 
 // Shared Pages
 import Dashboard from "../../pages/shared/Dashboard";
@@ -94,6 +95,7 @@ function AppRoutes() {
         <Route element={<InstructorLayout />}>
           <Route path="/instructor/home" element={<InstructorHome />} />
           <Route path="/instructor/quizzes" element={<AdminQuizzes />} />
+          <Route path="/instructor/quiz-results" element={<QuizResults />} />
           <Route path="/instructor/exercises" element={<ManageExercises />} />
           <Route path="/instructor/exercises/new" element={<ExerciseBuilder />} />
           <Route path="/instructor/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
@@ -127,6 +129,7 @@ function AppRoutes() {
           />
           <Route path="/admin/lessons" element={<AdminLessons />} />
           <Route path="/admin/quizzes" element={<AdminQuizzes />} />
+          <Route path="/admin/quiz-results" element={<QuizResults />} />
           <Route path="/admin/exercises" element={<ManageExercises />} />
           <Route path="/admin/exercises/new" element={<ExerciseBuilder />} />
           <Route path="/admin/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
