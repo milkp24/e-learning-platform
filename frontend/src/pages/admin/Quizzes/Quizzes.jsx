@@ -82,7 +82,9 @@ function Quizzes() {
   const avgPassingScore =
     quizzes.length > 0
       ? quizzes.reduce((acc, q) => acc + Number(q.condition?.passing_score ?? 70), 0) / quizzes.length
-      : 70;
+      : null;
+  const totalSubmissions = quizzes.reduce((acc, q) => acc + (q.stats?.submissions || 0), 0);
+  const totalPassed = quizzes.reduce((acc, q) => acc + (q.stats?.passed || 0), 0);
   const activeCoursesCount = new Set(quizzes.map((q) => q.course_id).filter(Boolean)).size;
 
   // 1. สร้างแบบทดสอบ
@@ -146,6 +148,9 @@ function Quizzes() {
         totalQuestions={totalQuestions}
         avgPassingScore={avgPassingScore}
         activeCoursesCount={activeCoursesCount}
+        totalSubmissions={totalSubmissions}
+        totalPassed={totalPassed}
+        unavailable={!loading && Boolean(error)}
       />
 
       {/* 3. Search Bar */}
