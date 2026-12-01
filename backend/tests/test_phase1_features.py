@@ -276,9 +276,13 @@ def test_suite():
     assert res_upd_blocked.status_code == 403
     print("   -> PASS: Normal Admin blocked from updating settings (403).")
 
+    # ข้อ 24: เตรียมบัญชี Super Admin ของเทสต์นี้เอง ไม่พึ่ง superadmin@test.com ที่รหัสผ่านอาจถูกเปลี่ยน
+    from account_helpers import ensure_user
+    with app.app_context():
+        ensure_user("p1f_superadmin@test.com", "P1fSuperAdmin123!", "super_admin")
     res_sa_login = client.post("/api/v1/auth/login", json={
-        "email": "superadmin@test.com",
-        "password": "SuperAdmin@123"
+        "email": "p1f_superadmin@test.com",
+        "password": "P1fSuperAdmin123!"
     })
     assert res_sa_login.status_code == 200
     sa_token = res_sa_login.get_json()["access_token"]

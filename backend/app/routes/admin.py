@@ -66,11 +66,14 @@ def create_user():
 @admin_bp.route("/admin/users/<user_id>/status", methods=["PUT"])
 @roles_required("admin")
 def update_user_status(user_id):
-    """เปลี่ยนสถานะผู้ใช้ เช่น 'active', 'inactive', 'suspended'"""
+    """เปลี่ยนสถานะผู้ใช้ เช่น 'active', 'inactive', 'suspended'
+
+    Endpoint หลักสำหรับเปลี่ยนสถานะบัญชี (ข้อ 23) ส่วน PATCH /admin/users/<id> รับ status ได้ด้วย
+    แต่ทั้งสองทางตรวจด้วยกติกาเดียวกัน (UserService._resolve_status_change)"""
     caller = get_current_user()
     data = request.get_json(silent=True)
     try:
-        res = UserService.update_user_status(user_id, caller, data)
+        res = UserService.update_user_status(user_id, caller, data, remote_addr=request.remote_addr)
         return jsonify(res), 200
     except UserServiceError as e:
         return jsonify({"error": e.error, "message": e.message}), e.status_code

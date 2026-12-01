@@ -154,16 +154,35 @@ class TestRegisterAndRegression(unittest.TestCase):
         self.assertIn("student", data["user"]["roles"])
 
     def test_06_login_existing_user(self):
-        """Case 6: Existing user (superadmin@test.com) logs in with intact display_name and roles"""
-        res = self.client.post("/api/v1/auth/login", json={
-            "email": "superadmin@test.com",
-            "password": "SuperAdmin@123"
-        })
-        self.assertEqual(res.status_code, 200)
+        """Case 6: บัญชีที่มีอยู่แล้ว (Super Admin) เข้าสู่ระบบได้ ชื่อที่แสดงและบทบาทครบ
+
+        ข้อ 24: เดิมพึ่งบัญชี superadmin@test.com ที่ต้องมีอยู่ก่อนและรหัสผ่านต้องตรง
+        (เทสต์อื่นเปลี่ยนรหัสได้) ตอนนี้เตรียมบัญชีของตัวเองใน test DB และตั้งรหัสผ่านใหม่ทุกครั้ง
+        """
+        from app.extensions import db
+        from app.models.role import Role
+        from app.models.user import UserProfile
+
+        email, password = "reg06_superadmin@test.com", "Reg06Pass123!"
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            user = User(email=email)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.flush()
+            db.session.add(UserProfile(user_id=user.user_id, display_name="Reg06 Super Admin"))
+        user.status = "active"
+        user.set_password(password)
+        user.roles = [Role.query.filter_by(role_name="super_admin").first()]
+        db.session.commit()
+
+        res = self.client.post("/api/v1/auth/login", json={"email": email, "password": password})
+        self.assertEqual(res.status_code, 200, res.get_json())
         data = res.get_json()
         self.assertIn("access_token", data)
-        self.assertEqual(data["user"]["email"], "superadmin@test.com")
-        self.assertTrue(len(data["user"]["roles"]) > 0)
+        self.assertEqual(data["user"]["email"], email)
+        self.assertIn("super_admin", data["user"]["roles"])
+        self.assertEqual(data["user"].get("display_name") or data["user"].get("profile", {}).get("display_name"), "Reg06 Super Admin")
 
 
 if __name__ == "__main__":

@@ -50,6 +50,7 @@ ACTION_LABELS = {
     "PASSWORD_RESET_FAILED": "กรอกรหัสยืนยันตั้งรหัสผ่านใหม่ผิด",
     "PASSWORD_RESET_LOCKED": "ล็อกการตั้งรหัสผ่านใหม่ชั่วคราว",
     "USER_CREATED": "สร้างบัญชีผู้ใช้",
+    "USER_STATUS_CHANGED": "เปลี่ยนสถานะบัญชี",
     "USER_UPDATED_BY_ADMIN": "ผู้ดูแลแก้ไขบัญชีผู้ใช้",
     "USER_DELETED_PERMANENT": "ลบบัญชีผู้ใช้",
     "USER_PASSWORD_SET_BY_ADMIN": "ผู้ดูแลตั้งรหัสผ่านให้ผู้ใช้",

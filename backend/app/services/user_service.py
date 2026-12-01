@@ -36,6 +36,32 @@ def _clean_profile_image(value, current):
         raise UserServiceError(e.message, 400, "Validation Error")
 
 
+ALLOWED_USER_STATUSES = ("active", "inactive", "suspended")
+USER_STATUS_LABELS = {"active": "ใช้งานได้", "inactive": "ปิดใช้งาน", "suspended": "ระงับ"}
+
+
+def _resolve_status_change(caller: User, target_user: User, raw_status) -> str:
+    """ตรวจการเปลี่ยนสถานะบัญชี (Phase 2 ข้อ 23: ใช้ร่วมกันทั้ง PUT /status และ PATCH /admin/users/:id)
+
+    - ต้องมีสิทธิ์ users.suspend (ตาม Permission Matrix "ระงับบัญชี")
+    - สถานะต้องเป็น active / inactive / suspended
+    - ห้ามระงับบัญชีตัวเอง
+    คืนสถานะใหม่ (ตัวพิมพ์เล็ก)
+    """
+    if not caller.has_permission("users.suspend"):
+        raise UserServiceError("ไม่มีสิทธิ์เปลี่ยนสถานะบัญชี (ต้องมีสิทธิ์: ระงับบัญชี)", 403, "Forbidden")
+    new_status = str(raw_status or "").strip().lower()
+    if new_status not in ALLOWED_USER_STATUSES:
+        raise UserServiceError(
+            "สถานะบัญชีไม่ถูกต้อง เลือกได้: ใช้งานได้ (active), ปิดใช้งาน (inactive), ระงับ (suspended)",
+            400,
+            "Validation Error",
+        )
+    if str(caller.user_id) == str(target_user.user_id) and new_status != "active":
+        raise UserServiceError("ไม่สามารถปิดใช้งานหรือระงับบัญชีของตัวเองได้", 403, "Forbidden")
+    return new_status
+
+
 class UserServiceError(Exception):
     """Base exception for user domain operations."""
     def __init__(self, message: str, status_code: int = 400, error: str = "Bad Request"):
@@ -597,20 +623,9 @@ class UserService:
                 target_user.email = new_email
                 changed_fields.append("email")
 
-        # 2. Status
+        # 2. Status (ตรวจด้วยกติกาเดียวกับ PUT /admin/users/:id/status)
         if "status" in data:
-            new_status = str(data["status"] or "").strip().lower()
-            allowed_statuses = {"active", "inactive", "suspended"}
-            if new_status not in allowed_statuses:
-                raise UserServiceError(
-                    f"Invalid status '{new_status}'. Allowed: {', '.join(sorted(allowed_statuses))}.",
-                    400,
-                    "Validation Error"
-                )
-
-            if str(caller.user_id) == str(target_user.user_id) and new_status != "active":
-                raise UserServiceError("Cannot deactivate or suspend your own administrator account.", 403, "Forbidden")
-
+            new_status = _resolve_status_change(caller, target_user, data["status"])
             if new_status != target_user.status:
                 target_user.status = new_status
                 changed_fields.append("status")
@@ -757,9 +772,13 @@ class UserService:
             raise UserServiceError("Failed to update user details.", 500, "Internal Server Error")
 
     @classmethod
-    def update_user_status(cls, user_id_raw: str, caller: User | None, data: dict) -> dict:
+    def update_user_status(
+        cls, user_id_raw: str, caller: User | None, data: dict, remote_addr: str | None = None
+    ) -> dict:
         """
         เปลี่ยนสถานะผู้ใช้ เช่น 'active', 'inactive', 'suspended' (UAT-024)
+        Phase 2 ข้อ 23: เป็น endpoint หลักสำหรับเปลี่ยนสถานะ ใช้กติกาเดียวกับ PATCH /admin/users/:id
+        (ผ่าน _resolve_status_change) และบันทึก Audit Log ทุกครั้ง
         """
         try:
             u_uuid = uuid.UUID(user_id_raw)
@@ -770,32 +789,39 @@ class UserService:
         if not target_user:
             raise UserServiceError("User not found.", 404, "Not Found")
 
+        if not caller:
+            raise UserServiceError("Caller not found.", 401, "Unauthorized")
+
         if not data or "status" not in data:
-            raise UserServiceError("status is required.", 400, "Bad Request")
+            raise UserServiceError("กรุณาระบุสถานะบัญชี (status)", 400, "Bad Request")
 
-        new_status = str(data.get("status")).strip().lower()
-        allowed_statuses = {"active", "inactive", "suspended"}
-        if new_status not in allowed_statuses:
-            raise UserServiceError(
-                f"Invalid status '{new_status}'. Allowed: {', '.join(sorted(allowed_statuses))}.",
-                400,
-                "Validation Error"
-            )
-
-        if caller and str(caller.user_id) == str(target_user.user_id) and new_status != "active":
-            raise UserServiceError("Cannot deactivate or suspend your own administrator account.", 403, "Forbidden")
-
-        if target_user.has_role("super_admin") and caller and not caller.has_role("super_admin"):
+        if target_user.has_role("super_admin") and not caller.has_role("super_admin"):
             raise UserServiceError("Only a Super Admin can modify the status of another Super Admin.", 403, "Forbidden")
 
         if not can_manage_account(caller, target_user):
             raise UserServiceError(OUT_OF_SCOPE_ACCOUNT_MESSAGE, 403, "Forbidden")
 
-        target_user.status = new_status
+        new_status = _resolve_status_change(caller, target_user, data.get("status"))
+        old_status = target_user.status
+        if new_status != old_status:
+            target_user.status = new_status
+            db.session.add(AuditLog(
+                user_id=caller.user_id,
+                action="USER_STATUS_CHANGED",
+                entity_type="user",
+                entity_id=target_user.user_id,
+                details={
+                    "target_email": target_user.email,
+                    "from": USER_STATUS_LABELS.get(old_status, old_status),
+                    "to": USER_STATUS_LABELS.get(new_status, new_status),
+                    "result": "SUCCESS",
+                },
+                ip_address=remote_addr,
+            ))
         try:
             db.session.commit()
             return {
-                "message": f"User status updated to '{new_status}'.",
+                "message": f"เปลี่ยนสถานะบัญชีเป็น \"{USER_STATUS_LABELS[new_status]}\" เรียบร้อยแล้ว",
                 "user": target_user.to_dict()
             }
         except Exception:
