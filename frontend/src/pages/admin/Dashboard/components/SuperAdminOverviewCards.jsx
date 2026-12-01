@@ -5,7 +5,7 @@ import {
   LuBookOpen,
   LuGraduationCap,
   LuClipboardList,
-  LuTarget,
+  LuPencilLine,
   LuUserPlus,
 } from "react-icons/lu";
 
@@ -22,7 +22,7 @@ export default function SuperAdminOverviewCards({ stats }) {
   const totalCourses = stats?.totalCourses ?? 0;
   const totalLessons = stats?.totalLessons ?? 0;
   const totalQuizzes = stats?.totalQuizzes ?? 0;
-  const totalMissions = stats?.totalMissions ?? 0;
+  const totalExercises = stats?.totalExercises ?? 0;
   const newUsers = stats?.newUsers ?? 0;
 
   const cards = [
@@ -81,11 +81,11 @@ export default function SuperAdminOverviewCards({ stats }) {
       bgTint: "bg-rose-50",
     },
     {
-      id: "missions",
-      title: "ภารกิจ",
-      value: totalMissions,
-      subtext: "ภารกิจการเรียนรู้",
-      icon: LuTarget,
+      id: "exercises",
+      title: "แบบฝึกหัด",
+      value: totalExercises,
+      subtext: "แบบฝึกหัดในบทเรียน",
+      icon: LuPencilLine,
       accentColor: "#EA580C",
       bgTint: "bg-orange-50",
     },

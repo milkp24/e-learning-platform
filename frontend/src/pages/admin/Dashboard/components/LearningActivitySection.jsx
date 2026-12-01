@@ -1,24 +1,29 @@
-import { LuCheck, LuHourglass } from "react-icons/lu";
+import { DailyTrendChart } from "../../../../features/reports";
 import StatCard from "./StatCard";
 
 /**
  * LearningActivitySection Component
  * Domain 5: กิจกรรมการเรียนรู้และการประเมินผล (Learning & Assessment Activity)
  *
- * Rule: 1 Chart = 1 Domain = 1 Topic
- * Summary:
- * - Active Learners (ผู้เรียนที่มีความเคลื่อนไหว - Coming Soon)
- * - Course Enrollments (ยอดการลงทะเบียนเรียนจริง - Real data)
- * - Lesson Completion (บทเรียนที่เรียนจบ - Coming Soon)
- * - Quiz Attempts (การทำแบบทดสอบ - Coming Soon)
- *
- * Educational Notice:
- * - Clarifies: Active Account != Active Learner
- *
- * Progress Container:
- * - Coming Soon container explaining connection to Module 4 & 8
+ * ข้อมูลจริงจาก /admin/dashboard/superadmin-stats -> learningActivity
+ * (LessonProgress / QuizAttempt / QuizResult / ExerciseAttempt) นับเฉพาะผู้เรียนตามบทบาทหลัก
+ * - ผู้เรียนที่มีกิจกรรมใน 30 วัน, ยอดลงทะเบียน, บทเรียนที่เรียนจบ, การส่งแบบทดสอบ
+ * - ผลแบบทดสอบ: อัตราผ่าน คะแนนเฉลี่ย / การส่งแบบฝึกหัด
+ * - กราฟรายวัน 14 วันล่าสุด
  */
+const LEARNING_METRICS = [
+  { key: "lessonsCompleted", label: "บทเรียนที่เรียนจบ", unit: "บท" },
+  { key: "quizzesSubmitted", label: "ส่งแบบทดสอบ", unit: "ครั้ง" },
+  { key: "exercisesSubmitted", label: "ส่งแบบฝึกหัด", unit: "ครั้ง" },
+];
+
+const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString());
+
 function LearningActivitySection({ stats }) {
+  const la = stats.learningActivity;
+  const activePct =
+    la && la.totalStudents > 0 ? ((la.activeLearners30d / la.totalStudents) * 100).toFixed(1) : null;
+
   return (
     <section className="space-y-4">
       {/* Domain Header */}
@@ -31,7 +36,7 @@ function LearningActivitySection({ stats }) {
             </h2>
           </div>
           <p className="text-xs text-[#6B7773] mt-0.5 ml-4.5">
-            ภาพรวมกิจกรรมการเรียนรู้และความก้าวหน้าของผู้เรียน
+            ความก้าวหน้าและผลการทดสอบของผู้เรียน (นับเฉพาะบัญชีที่บทบาทหลักคือผู้เรียน)
           </p>
         </div>
         <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/50 px-2.5 py-1 rounded-full self-start sm:self-auto ml-4.5 sm:ml-0">
@@ -39,94 +44,97 @@ function LearningActivitySection({ stats }) {
         </span>
       </div>
 
-      {/* Educational Distinction Banner: Active Account vs Active Learner */}
-      <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 flex items-start gap-3">
-        <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 shrink-0 mt-0.5">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <div className="text-xs text-[#26332F] space-y-1">
-          <p className="font-bold text-emerald-900 text-sm">
-            ความแตกต่างระหว่างบัญชีเปิดใช้งานและผู้เรียนที่มีกิจกรรม
-          </p>
-          <p className="text-[#6B7773] leading-relaxed">
-            <strong className="text-[#26332F]">บัญชีที่เปิดใช้งาน (Active Account):</strong> คือบัญชีผู้ใช้ที่มีสถานะปกติและสามารถเข้าสู่ระบบได้
-            <br />
-            <strong className="text-[#26332F]">ผู้เรียนที่มีกิจกรรม (Active Learner):</strong> คือผู้เรียนที่เข้าศึกษาบทเรียน ส่งงาน หรือทำแบบทดสอบอย่างสม่ำเสมอ
-          </p>
-        </div>
-      </div>
-
       {/* Summary Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="ผู้เรียนที่มีกิจกรรม"
-          value={null}
-          badge="เร็วๆ นี้"
-          subtitle="ผู้เรียนที่มีกิจกรรมการเรียนรู้"
+          value={la ? fmt(la.activeLearners30d) : null}
+          subtitle={
+            activePct != null
+              ? `30 วันล่าสุด · ${activePct}% ของผู้เรียน ${fmt(la.totalStudents)} คน`
+              : "ผู้เรียนที่มีกิจกรรมใน 30 วันล่าสุด"
+          }
           domain="green"
           iconType="activity"
         />
         <StatCard
           title="ยอดลงทะเบียนเรียน"
-          value={stats.courseEnrollments}
+          value={fmt(stats.courseEnrollments)}
           subtitle="ยอดการลงทะเบียนเรียนทั้งหมด"
           domain="teal"
           iconType="student"
         />
         <StatCard
           title="บทเรียนที่เรียนจบ"
-          value={null}
-          badge="เร็วๆ นี้"
-          subtitle="บทเรียนที่เรียนจบสมบูรณ์"
+          value={la ? fmt(la.lessonsCompleted) : null}
+          subtitle="กดปุ่ม “เรียนจบแล้ว” ครบ (สะสม)"
           domain="jade"
           iconType="check"
         />
         <StatCard
           title="การทำแบบทดสอบ"
-          value={null}
-          badge="เร็วๆ นี้"
-          subtitle="จำนวนครั้งที่ทำแบบทดสอบ"
+          value={la ? fmt(la.quizAttemptsSubmitted) : null}
+          subtitle="จำนวนครั้งที่ส่งแบบทดสอบ (สะสม)"
           domain="darkJade"
           iconType="book"
         />
       </div>
 
-      {/* Learning Progress & Assessment Analytics Container (Coming Soon) */}
-      <div className="rounded-[16px] border border-dashed border-[#CBD5E1] bg-[#FAFAFA] p-6 sm:p-8 text-center flex flex-col items-center justify-center">
-        <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-3 shadow-2xs">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-          </svg>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* กราฟรายวัน */}
+        <div className="lg:col-span-8">
+          <DailyTrendChart
+            series={la?.trend || []}
+            isLoading={!la}
+            title={`กิจกรรมการเรียนรู้ ${la?.trendDays || 14} วันล่าสุด`}
+            defaultMetric="lessonsCompleted"
+            metrics={LEARNING_METRICS}
+          />
         </div>
 
-        <div className="flex items-center gap-2 mb-2">
-          <h3 className="text-base font-black text-[#26332F]">
-            ระบบติดตามความก้าวหน้าและผลการทดสอบ
-          </h3>
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/70 border border-amber-200/60 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-            เร็วๆ นี้
-          </span>
-        </div>
+        {/* ผลการทดสอบ */}
+        <div className="lg:col-span-4 rounded-2xl border border-[#E5E9E7] bg-white p-5 shadow-2xs space-y-4">
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-[#26332F]">ผลการทดสอบและแบบฝึกหัด</h3>
+            <p className="text-xs text-[#6B7773] mt-0.5">สะสมตั้งแต่เริ่มใช้ระบบ</p>
+          </div>
 
-        <p className="max-w-xl text-xs sm:text-sm text-[#6B7773] leading-relaxed">
-          กราฟแสดงความก้าวหน้าในการเรียนรู้และสถิติผลการทดสอบ จะเปิดให้แสดงผลในเวอร์ชันถัดไปเมื่อผู้เรียนเริ่มมีกิจกรรมการเรียนรู้ในระบบ
-        </p>
+          <div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-semibold text-[#6B7773]">อัตราผ่านแบบทดสอบ</span>
+              <span className="text-xl font-black text-[#004643]">
+                {la?.quizPassRate != null ? `${la.quizPassRate}%` : "—"}
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#004643] transition-all duration-500"
+                style={{ width: `${la?.quizPassRate || 0}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-[#6B7773]">
+              ผ่าน {fmt(la?.quizPassedCount ?? 0)} จาก {fmt(la?.quizResultsCount ?? 0)} ครั้ง
+            </p>
+          </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
-            <LuCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-            <span>ยอดลงทะเบียนเรียน {stats.courseEnrollments} ที่นั่งในระบบ</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-white border border-[#E5E9E7] px-3 py-1 rounded-lg">
-            <LuHourglass className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span>ระบบติดตามความคืบหน้ารายบทเรียนจะพร้อมใช้งานเร็วๆ นี้</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-white border border-[#E5E9E7] px-3 py-1 rounded-lg">
-            <LuHourglass className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span>ระบบสรุปผลคะแนนแบบทดสอบจะพร้อมใช้งานเร็วๆ นี้</span>
-          </span>
+          <dl className="divide-y divide-[#E5E9E7] text-sm">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[#6B7773]">คะแนนเฉลี่ยแบบทดสอบ</dt>
+              <dd className="font-bold text-[#26332F]">{la?.avgQuizScore != null ? `${la.avgQuizScore}%` : "—"}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[#6B7773]">ส่งแบบฝึกหัด</dt>
+              <dd className="font-bold text-[#26332F]">{fmt(la?.exerciseAttemptsSubmitted ?? 0)} ครั้ง</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[#6B7773]">แบบทดสอบในระบบ</dt>
+              <dd className="font-bold text-[#26332F]">{fmt(stats.totalQuizzes ?? 0)} ชุด</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[#6B7773]">แบบฝึกหัดในระบบ</dt>
+              <dd className="font-bold text-[#26332F]">{fmt(stats.totalExercises ?? 0)} ชุด</dd>
+            </div>
+          </dl>
         </div>
       </div>
     </section>

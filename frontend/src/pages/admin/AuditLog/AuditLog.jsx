@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { LuSearch, LuRotateCcw, LuDownload, LuChevronDown, LuChevronRight, LuChevronLeft, LuChevronsLeft, LuChevronsRight } from "react-icons/lu";
 import adminService from "../../../services/adminService";
 import { notify } from "../../../store/useToastStore";
+import { DETAIL_LABELS, ENTITY_LABELS, formatDetailValue } from "../../../utils/auditLogFormat";
 
 // ======================================================
 // AuditLog — หน้าประวัติการใช้งานระบบ (Phase 2 ข้อ 20, Feature 9.11) เฉพาะ Super Admin
@@ -22,25 +23,14 @@ const CATEGORY_TONE = {
   other: "bg-[#FAFAFA] text-[#6B7773] border-[#E5E9E7]",
 };
 
-const ENTITY_LABELS = {
-  user: "ผู้ใช้", course: "คอร์ส", quiz: "แบบทดสอบ", question: "คำถาม", exercise: "แบบฝึกหัด",
-  school: "โรงเรียน", role: "บทบาท", password_reset_token: "การตั้งรหัสผ่านใหม่", system_settings: "การตั้งค่าระบบ",
-};
-
 const fmtDateTime = (iso) =>
   iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "medium" }) : "-";
 
-const DETAIL_LABELS = {
-  title: "ชื่อ", email: "อีเมล", reason: "สาเหตุ", fields: "ข้อมูลที่แก้", change: "การเปลี่ยนแปลง",
-  from: "จาก", to: "เป็น", note: "หมายเหตุ", question_text: "คำถาม", question_type: "ประเภทคำถาม",
-  quiz_title: "แบบทดสอบ", quiz_id: "รหัสแบบทดสอบ", course_id: "รหัสคอร์ส", lesson_id: "รหัสบทเรียน",
-};
-
 function DetailValue({ value }) {
   if (value == null || value === "") return <span className="text-[#6B7773]">-</span>;
-  if (Array.isArray(value)) return <span>{value.join(", ")}</span>;
+  if (Array.isArray(value)) return <span>{formatDetailValue(value)}</span>;
   if (typeof value === "object") return <code className="break-all text-[11px]">{JSON.stringify(value)}</code>;
-  return <span className="break-all">{String(value)}</span>;
+  return <span className="break-all">{formatDetailValue(value)}</span>;
 }
 
 function AuditLog() {

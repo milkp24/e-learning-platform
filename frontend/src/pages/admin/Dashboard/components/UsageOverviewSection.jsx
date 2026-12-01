@@ -14,7 +14,7 @@ export default function UsageOverviewSection({ dateFilter = DEFAULT_RANGE }) {
     activeLearners: 0,
     lessonViews: 0,
     quizzesSubmitted: 0,
-    missionsCompleted: 0,
+    lessonsCompleted: 0,
     engagementRate: "0%",
     uniqueLogins: 0,
     totalStudents: 0,
@@ -36,7 +36,7 @@ export default function UsageOverviewSection({ dateFilter = DEFAULT_RANGE }) {
             activeLearners: data.activeLearners ?? 0,
             lessonViews: data.lessonViews ?? 0,
             quizzesSubmitted: data.quizzesSubmitted ?? 0,
-            missionsCompleted: data.missionsCompleted ?? 0,
+            lessonsCompleted: data.lessonsCompleted ?? 0,
             engagementRate: data.engagementRate ?? "0%",
             uniqueLogins: data.uniqueLogins ?? 0,
             totalStudents: data.totalStudents ?? 0,
@@ -52,7 +52,7 @@ export default function UsageOverviewSection({ dateFilter = DEFAULT_RANGE }) {
             activeLearners: 0,
             lessonViews: 0,
             quizzesSubmitted: 0,
-            missionsCompleted: 0,
+            lessonsCompleted: 0,
             engagementRate: "0%",
           });
         }
@@ -145,12 +145,12 @@ export default function UsageOverviewSection({ dateFilter = DEFAULT_RANGE }) {
 
         <div className="rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] p-3.5 space-y-1">
           <span className="text-[11px] font-semibold text-[#6B7773] block">
-            สำเร็จภารกิจ
+            เรียนจบบทเรียน
           </span>
           <div className="text-xl sm:text-2xl font-black font-mono text-[#26332F]">
-            {current.missionsCompleted}
+            {current.lessonsCompleted}
           </div>
-          <span className="text-[10px] text-[#6B7773]">รายการ</span>
+          <span className="text-[10px] text-[#6B7773]">บท</span>
         </div>
 
         <div className="rounded-xl border border-[#E5E9E7] bg-[#ABD1C6]/15 p-3.5 space-y-1">
@@ -161,7 +161,7 @@ export default function UsageOverviewSection({ dateFilter = DEFAULT_RANGE }) {
             {current.engagementRate}
           </div>
           <span className="text-[10px] text-[#004643] font-semibold">
-            ของผู้เรียนทั้งหมด {current.totalStudents} คน
+            จากผู้เรียนที่บัญชีใช้งานได้ {current.totalStudents} คน
           </span>
         </div>
       </div>

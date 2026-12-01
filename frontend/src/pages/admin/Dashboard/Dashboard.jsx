@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import useDashboardStats from "../../../hooks/admin/useDashboardStats";
 import useAuthStore from "../../../store/useAuthStore";
 import DashboardHeader from "./components/DashboardHeader";
@@ -15,7 +16,6 @@ import InstructorOverviewSection from "./components/InstructorOverviewSection";
 import AccountOverviewSection from "./components/AccountOverviewSection";
 import LearningActivitySection from "./components/LearningActivitySection";
 import Loading from "../../../components/common/Loading";
-import AuditLogModal from "../../../features/permissions/components/AuditLogModal/AuditLogModal";
 import { DEFAULT_RANGE } from "../../../features/reports";
 
 /**
@@ -38,7 +38,7 @@ function Dashboard() {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
   // ข้อ 31: ช่วงวันที่ { range, start, end } ใช้ร่วมกันทั้งหน้า
   const [dateFilter, setDateFilter] = useState(DEFAULT_RANGE);
-  const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
+  const navigate = useNavigate();
 
   if (isLoading && !stats.totalUsers && !stats.totalCourses) {
     return (
@@ -105,20 +105,17 @@ function Dashboard() {
       <SystemStatusSection />
 
       {/* 8. Recent Activities & Quick Operations */}
+      {/* กิจกรรมล่าสุดอ่านจาก Audit Log ซึ่งเปิดให้ Super Admin เท่านั้น "ดูกิจกรรมทั้งหมด" ไปหน้า Audit Log */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 border-t border-[#E5E9E7]/70">
-        <div className="lg:col-span-2">
-          <RecentActivity onViewAll={() => setIsAuditModalOpen(true)} />
-        </div>
-        <div>
+        {isSuperAdmin && (
+          <div className="lg:col-span-2">
+            <RecentActivity onViewAll={() => navigate("/admin/audit-logs")} />
+          </div>
+        )}
+        <div className={isSuperAdmin ? "" : "lg:col-span-3"}>
           <QuickActions />
         </div>
       </div>
-
-      {/* Audit Log Modal */}
-      <AuditLogModal
-        isOpen={isAuditModalOpen}
-        onClose={() => setIsAuditModalOpen(false)}
-      />
     </div>
   );
 }

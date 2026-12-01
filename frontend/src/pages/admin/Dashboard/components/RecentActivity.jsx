@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { LuShieldCheck, LuHistory } from "react-icons/lu";
 import adminService from "../../../../services/adminService";
+import { ENTITY_LABELS, summarizeDetails } from "../../../../utils/auditLogFormat";
 
 /**
  * RecentActivity Component
@@ -30,19 +31,23 @@ function RecentActivity({ onViewAll }) {
 
   const displayList = realLogs.length > 0 ? realLogs : [];
 
+  // ใช้ฟิลด์ภาษาไทยจาก API Audit Log (action_label, user_name, user_role_label, details_data)
   const recentItems = displayList.slice(0, 5).map((log) => {
-    const detailsStr = typeof log.details === "object"
-      ? (log.details?.actor ? `${log.details.actor}: ${log.details.action || ""}` : JSON.stringify(log.details))
-      : (log.details || "");
     const dateStr = log.created_at
-      ? new Date(log.created_at).toLocaleString("th-TH")
-      : (log.timestamp || "เมื่อสักครู่");
+      ? new Date(log.created_at).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })
+      : log.timestamp || "-";
+    const entity = ENTITY_LABELS[log.entity_type] || "";
+    const actor = log.user_name || log.user_email || log.operator || "ระบบ";
+    const role = log.user_role_label ? ` (${log.user_role_label})` : "";
+    const summary = summarizeDetails(log.details_data ?? log.details);
 
     return {
-      id: log.log_id || log.id,
+      id: log.id || log.log_id,
       icon: LuShieldCheck,
-      title: log.action ? `${log.action}${log.entity_type ? ` - ${log.entity_type}` : ""}` : (log.target || "กิจกรรมระบบ"),
-      description: `${detailsStr} ${log.operator ? `โดย ${log.operator}` : ""}`.trim(),
+      title: log.action_label || log.action || "กิจกรรมระบบ",
+      entity,
+      actor: `${actor}${role}`,
+      description: summary,
       timestamp: dateStr,
     };
   });
@@ -53,7 +58,7 @@ function RecentActivity({ onViewAll }) {
       <div className="flex items-center justify-between pb-4 border-b border-[#E5E9E7]">
         <div>
           <h3 className="text-base sm:text-lg font-black text-[#26332F]">
-            กิจกรรมล่าสุดในระบบ (Recent Activities)
+            กิจกรรมล่าสุดในระบบ
           </h3>
           <p className="text-xs text-[#6B7773] mt-0.5">
             เหตุการณ์สำคัญ การเปลี่ยนแปลงสิทธิ์ และการดำเนินงานล่าสุด
@@ -100,8 +105,12 @@ function RecentActivity({ onViewAll }) {
                   </span>
                 </div>
                 <p className="text-xs text-[#6B7773] truncate">
-                  {item.description}
+                  โดย <span className="font-semibold text-[#26332F]">{item.actor}</span>
+                  {item.entity && <> · {item.entity}</>}
                 </p>
+                {item.description && (
+                  <p className="text-xs text-[#6B7773] truncate">{item.description}</p>
+                )}
               </div>
             </div>
           ))

@@ -36,12 +36,18 @@ function formatThaiDay(iso) {
   return `${d} ${months[m - 1]} ${y + 543}`;
 }
 
-function DailyTrendChart({ series = [], isLoading = false, title = "แนวโน้มรายวัน", defaultMetric = "activeLearners" }) {
+function DailyTrendChart({
+  series = [],
+  isLoading = false,
+  title = "แนวโน้มรายวัน",
+  defaultMetric = "activeLearners",
+  metrics = TREND_METRICS,
+}) {
   const [metricKey, setMetricKey] = useState(defaultMetric);
   const [showTable, setShowTable] = useState(false);
   const [hoverIndex, setHoverIndex] = useState(null);
 
-  const metric = TREND_METRICS.find((m) => m.key === metricKey) || TREND_METRICS[0];
+  const metric = metrics.find((m) => m.key === metricKey) || metrics[0];
   const values = useMemo(() => series.map((d) => Number(d[metric.key]) || 0), [series, metric.key]);
   const total = values.reduce((a, b) => a + b, 0);
   const max = niceMax(Math.max(0, ...values));
@@ -73,7 +79,7 @@ function DailyTrendChart({ series = [], isLoading = false, title = "แนวโ
             onChange={(e) => setMetricKey(e.target.value)}
             className="rounded-lg border border-[#E5E9E7] bg-[#FAFAFA] px-2.5 py-1.5 text-xs font-semibold text-[#26332F] focus:border-[#004643] focus:outline-none cursor-pointer"
           >
-            {TREND_METRICS.map((m) => (
+            {metrics.map((m) => (
               <option key={m.key} value={m.key}>{m.label}</option>
             ))}
           </select>
@@ -99,7 +105,7 @@ function DailyTrendChart({ series = [], isLoading = false, title = "แนวโ
             <thead className="sticky top-0 bg-[#FAFAFA] text-[#6B7773]">
               <tr>
                 <th className="px-3 py-2 text-left font-semibold">วันที่</th>
-                {TREND_METRICS.map((m) => (
+                {metrics.map((m) => (
                   <th key={m.key} className="px-3 py-2 text-right font-semibold">{m.label}</th>
                 ))}
               </tr>
@@ -108,7 +114,7 @@ function DailyTrendChart({ series = [], isLoading = false, title = "แนวโ
               {series.map((d) => (
                 <tr key={d.date} className="border-t border-[#E5E9E7]/70">
                   <td className="px-3 py-1.5 text-[#26332F]">{formatThaiDay(d.date)}</td>
-                  {TREND_METRICS.map((m) => (
+                  {metrics.map((m) => (
                     <td key={m.key} className="px-3 py-1.5 text-right font-mono text-[#26332F]">
                       {(Number(d[m.key]) || 0).toLocaleString()}
                     </td>
@@ -199,6 +205,7 @@ DailyTrendChart.propTypes = {
   isLoading: PropTypes.bool,
   title: PropTypes.string,
   defaultMetric: PropTypes.string,
+  metrics: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, label: PropTypes.string, unit: PropTypes.string })),
 };
 
 export default DailyTrendChart;

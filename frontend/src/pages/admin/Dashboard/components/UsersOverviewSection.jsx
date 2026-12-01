@@ -191,9 +191,15 @@ function UsersOverviewSection({ stats }) {
         </div>
 
         {/* Summary Note */}
-        <div className="mt-4 pt-3 border-t border-[#E5E9E7]/60 flex items-center justify-between text-xs text-[#6B7773]">
-          <span>การกระจายตัวของบัญชีผู้ใช้ครอบคลุมทั้ง 3 บทบาทหลักในระบบ</span>
-          <span className="text-[#004643] font-semibold">100% ครอบคลุมผู้ใช้</span>
+        <div className="mt-4 pt-3 border-t border-[#E5E9E7]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B7773]">
+          <span>
+            นับตามบทบาทหลัก คนละ 1 ครั้ง (Super Admin › Admin › ผู้สอน › ผู้เรียน) ใช้หลักเดียวกันทุกส่วนของหน้านี้
+          </span>
+          {noRole > 0 ? (
+            <span className="text-amber-700 font-semibold shrink-0">ยังไม่กำหนดบทบาท {noRole.toLocaleString()} บัญชี</span>
+          ) : (
+            <span className="text-[#004643] font-semibold shrink-0">ทุกบัญชีมีบทบาทแล้ว</span>
+          )}
         </div>
       </div>
     </section>

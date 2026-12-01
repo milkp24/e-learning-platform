@@ -24,7 +24,8 @@ from app.extensions import db
 from app.models.classroom import Classroom, ClassroomMember, Lesson
 from app.models.gamification import MissionProgress
 from app.models.progress import ContentProgress, LessonProgress
-from app.models.quiz import QuizAttempt
+from app.models.quiz import QuizAttempt, QuizResult
+from app.models.exercise import ExerciseAttempt
 from app.models.role import Role
 from app.models.security import RefreshToken
 from app.models.user import User
@@ -131,15 +132,25 @@ def _learning_activity_sources():
         (QuizAttempt.user_id, QuizAttempt.started_at, None),
         (ClassroomMember.user_id, ClassroomMember.joined_at, None),
         (MissionProgress.user_id, MissionProgress.completed_at, None),
+        (ExerciseAttempt.user_id, ExerciseAttempt.started_at, None),
     ]
 
 
+STAFF_ROLE_NAMES = ("super_admin", "admin", "instructor")
+
+
 def _student_ids():
-    """subquery รหัสผู้ใช้ที่มีบทบาทผู้เรียน"""
+    """subquery รหัสผู้ใช้ที่มีบทบาทหลักเป็นผู้เรียน
+
+    ใช้หลักการนับเดียวกับ Dashboard (บทบาทหลัก = บทบาทสูงสุด) บัญชีที่เป็นทั้งผู้เรียน
+    และเจ้าหน้าที่จะนับเป็นเจ้าหน้าที่ ไม่นับเป็นผู้เรียน ตัวเลขทุกส่วนจึงตรงกัน
+    """
     return (
         db.session.query(User.user_id)
-        .join(User.roles)
-        .filter(Role.role_name == "student")
+        .filter(
+            User.roles.any(Role.role_name == "student"),
+            ~User.roles.any(Role.role_name.in_(STAFF_ROLE_NAMES)),
+        )
         .scalar_subquery()
     )
 
@@ -192,10 +203,12 @@ class ReportsService:
         """ตัวเลขรายวันในช่วงที่เลือก (วันที่ไม่มีข้อมูล = 0)"""
         logins = _count_by_day(RefreshToken.created_at, dr, distinct_col=RefreshToken.user_id)
         enrollments = _count_by_day(ClassroomMember.joined_at, dr)
+        # กิจกรรมการเรียนนับเฉพาะผู้เรียน (บทบาทหลัก) ตรงกับสถิติกิจกรรมการเรียนรู้
         lessons_done = _count_by_day(
-            LessonProgress.completed_at, dr, LessonProgress.status == "completed"
+            LessonProgress.completed_at, dr, LessonProgress.status == "completed",
+            LessonProgress.user_id.in_(_student_ids()),
         )
-        quizzes = _count_by_day(QuizAttempt.submitted_at, dr)
+        quizzes = _count_by_day(QuizAttempt.submitted_at, dr, QuizAttempt.user_id.in_(_student_ids()))
 
         active_sub = _active_user_query(dr, by_day=True)
         active_rows = (
@@ -226,10 +239,10 @@ class ReportsService:
         active_sub = _active_user_query(dr, by_day=False)
         active_learners = int(db.session.query(func.count(func.distinct(active_sub.c.uid))).scalar() or 0)
 
+        # ผู้เรียน (บทบาทหลัก) ที่บัญชีใช้งานได้ ใช้เป็นฐานของสัดส่วนผู้เรียนที่เข้าใช้งาน
         total_students = int(
-            db.session.query(func.count(func.distinct(User.user_id)))
-            .join(User.roles)
-            .filter(Role.role_name == "student", User.status == "active")
+            db.session.query(func.count(User.user_id))
+            .filter(User.user_id.in_(_student_ids()), User.status == "active")
             .scalar()
             or 0
         )
@@ -241,10 +254,13 @@ class ReportsService:
             "activeLearners": active_learners,
             "lessonViews": _count_in_range(ContentProgress.updated_at, dr),
             "lessonsCompleted": _count_in_range(
-                LessonProgress.completed_at, dr, LessonProgress.status == "completed"
+                LessonProgress.completed_at, dr, LessonProgress.status == "completed",
+                LessonProgress.user_id.in_(_student_ids()),
             ),
             "enrollments": _count_in_range(ClassroomMember.joined_at, dr),
-            "quizzesSubmitted": _count_in_range(QuizAttempt.submitted_at, dr),
+            "quizzesSubmitted": _count_in_range(
+                QuizAttempt.submitted_at, dr, QuizAttempt.user_id.in_(_student_ids())
+            ),
             "missionsCompleted": _count_in_range(
                 MissionProgress.completed_at, dr, MissionProgress.status == "completed"
             ),
@@ -253,6 +269,90 @@ class ReportsService:
         }
         series = cls.daily_series(dr)
         return {**dr.to_dict(), **metrics, "metrics": metrics, "series": series}
+
+    @classmethod
+    def learning_summary(cls, trend_days: int = 14) -> dict:
+        """สถิติกิจกรรมการเรียนรู้สำหรับ Dashboard (ข้อมูลจริงจาก LessonProgress / QuizAttempt / ExerciseAttempt)
+
+        - activeLearners30d: ผู้เรียน (บทบาทหลัก) ที่มีกิจกรรมการเรียนใน 30 วันล่าสุด
+        - ตัวเลขสะสม: บทเรียนที่เรียนจบ, การส่งแบบทดสอบ, อัตราผ่าน, คะแนนเฉลี่ย, การส่งแบบฝึกหัด
+        - trend: จำนวนรายวันย้อนหลัง trend_days วัน (เวลาไทย)
+        """
+        students = _student_ids()
+        dr30 = parse_date_range("30d")
+        active_sub = _active_user_query(dr30, by_day=False)
+        active_30d = int(db.session.query(func.count(func.distinct(active_sub.c.uid))).scalar() or 0)
+        total_students = int(
+            db.session.query(func.count(User.user_id))
+            .filter(User.user_id.in_(students), User.status == "active")
+            .scalar()
+            or 0
+        )
+
+        lessons_completed = int(
+            db.session.query(func.count(LessonProgress.id))
+            .filter(LessonProgress.status == "completed", LessonProgress.user_id.in_(students))
+            .scalar()
+            or 0
+        )
+        quiz_submitted = int(
+            db.session.query(func.count(QuizAttempt.attempt_id))
+            .filter(QuizAttempt.submitted_at.isnot(None), QuizAttempt.user_id.in_(students))
+            .scalar()
+            or 0
+        )
+        result_row = (
+            db.session.query(
+                func.count(QuizResult.result_id),
+                func.count(QuizResult.result_id).filter(QuizResult.is_passed.is_(True)),
+                func.avg(QuizResult.percentage),
+            )
+            .filter(QuizResult.user_id.in_(students))
+            .one()
+        )
+        results_count = int(result_row[0] or 0)
+        passed_count = int(result_row[1] or 0)
+        avg_score = round(float(result_row[2]), 1) if result_row[2] is not None else None
+        exercise_submitted = int(
+            db.session.query(func.count(ExerciseAttempt.attempt_id))
+            .filter(ExerciseAttempt.submitted_at.isnot(None), ExerciseAttempt.user_id.in_(students))
+            .scalar()
+            or 0
+        )
+
+        today = _today_thai()
+        dr_trend = DateRange("trend", today - timedelta(days=trend_days - 1), today)
+        lessons_by_day = _count_by_day(
+            LessonProgress.completed_at, dr_trend,
+            LessonProgress.status == "completed", LessonProgress.user_id.in_(students),
+        )
+        quizzes_by_day = _count_by_day(QuizAttempt.submitted_at, dr_trend, QuizAttempt.user_id.in_(students))
+        exercises_by_day = _count_by_day(ExerciseAttempt.submitted_at, dr_trend, ExerciseAttempt.user_id.in_(students))
+        trend = []
+        for d in dr_trend.each_day():
+            key = d.isoformat()
+            trend.append({
+                "date": key,
+                "day": THAI_WEEKDAYS[d.weekday()],
+                "label": f"{d.day}/{d.month}",
+                "lessonsCompleted": lessons_by_day.get(key, 0),
+                "quizzesSubmitted": quizzes_by_day.get(key, 0),
+                "exercisesSubmitted": exercises_by_day.get(key, 0),
+            })
+
+        return {
+            "activeLearners30d": active_30d,
+            "totalStudents": total_students,
+            "lessonsCompleted": lessons_completed,
+            "quizAttemptsSubmitted": quiz_submitted,
+            "quizResultsCount": results_count,
+            "quizPassedCount": passed_count,
+            "quizPassRate": round(passed_count * 100 / results_count, 1) if results_count else None,
+            "avgQuizScore": avg_score,
+            "exerciseAttemptsSubmitted": exercise_submitted,
+            "trendDays": trend_days,
+            "trend": trend,
+        }
 
     @classmethod
     def course_performance(cls, dr: DateRange, limit: int | None = None) -> list[dict]:

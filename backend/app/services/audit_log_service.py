@@ -5,6 +5,7 @@
 # คืนทั้งฟิลด์เดิม (operator, action, target, details, timestamp, ip_address) ให้หน้า
 # Dashboard และ AuditLogModal เดิมใช้ต่อได้ และฟิลด์ใหม่สำหรับหน้า Audit Log
 # =====================================================================
+import ast
 import csv
 import io
 from datetime import datetime, timedelta, timezone
@@ -87,6 +88,25 @@ ACTION_LABELS = {
 
 ROLE_ORDER = ["super_admin", "admin", "instructor", "student"]
 ROLE_LABELS = {"super_admin": "Super Admin", "admin": "Admin", "instructor": "ผู้สอน", "student": "ผู้เรียน"}
+
+
+def parse_details(raw):
+    """คืนรายละเอียดเป็น dict/list เมื่อทำได้
+
+    บันทึกเก่าบางรายการเก็บรายละเอียดเป็นข้อความรูปแบบ dict ของ Python เช่น "{'email': 'a@b.c'}"
+    แปลงด้วย ast.literal_eval (อ่านค่าคงที่อย่างเดียว ไม่รันโค้ด) และไม่แก้ข้อมูลในฐานข้อมูล
+    """
+    if isinstance(raw, (dict, list)) or raw in (None, ""):
+        return raw or None
+    text = str(raw).strip()
+    if text[:1] in ("{", "["):
+        try:
+            value = ast.literal_eval(text)
+            if isinstance(value, (dict, list)):
+                return value
+        except (ValueError, SyntaxError):
+            pass
+    return text
 
 
 def action_category(action: str | None) -> str:
@@ -194,7 +214,7 @@ class AuditLogService:
             "action_label": ACTION_LABELS.get(log.action, log.action),
             "entity_type": log.entity_type,
             "entity_id": str(log.entity_id) if log.entity_id else None,
-            "details_data": log.details if isinstance(log.details, (dict, list)) else (log.details or None),
+            "details_data": parse_details(log.details),
             "created_at": created_local.isoformat() if created_local else None,
         }
 

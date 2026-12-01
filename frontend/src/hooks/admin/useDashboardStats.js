@@ -27,8 +27,8 @@ export function useDashboardStats() {
     totalCourses: 0,
     publishedCourses: 0,
     draftCourses: 0,
+    pendingCourses: 0,
     archivedCourses: 0,
-    coursesByStatus: [],
 
     // 3. Instructor Overview
     totalInstructors: 0,
@@ -46,9 +46,7 @@ export function useDashboardStats() {
 
     // 5. Learning Activity
     courseEnrollments: 0,
-    activeLearners: null, // Coming Soon
-    lessonCompletion: null, // Coming Soon
-    quizAttempts: null, // Coming Soon
+    learningActivity: null, // { activeLearners30d, lessonsCompleted, quizAttemptsSubmitted, ... , trend }
   });
 
   const [isLoading, setIsLoading] = useState(true);
@@ -119,12 +117,10 @@ export function useDashboardStats() {
           totalCourses: backendStats.totalCourses ?? c.totalCourses ?? 0,
           publishedCourses: backendStats.publishedCourses ?? c.activeCourses ?? 0,
           draftCourses: backendStats.draftCourses ?? c.draftCourses ?? 0,
+          pendingCourses: backendStats.pendingCourses ?? 0,
           archivedCourses: backendStats.archivedCourses ?? 0,
-          coursesByStatus: [
-            { status: "Published", label: "เผยแพร่แล้ว", count: backendStats.publishedCourses ?? c.activeCourses ?? 0, color: "#0D9488" },
-            { status: "Draft", label: "ฉบับร่าง", count: backendStats.draftCourses ?? c.draftCourses ?? 0, color: "#94A3B8" },
-            { status: "Archived", label: "เก็บถาวร", count: backendStats.archivedCourses ?? 0, color: "#64748B" },
-          ],
+          totalExercises: backendStats.totalExercises ?? 0,
+          learningActivity: backendStats.learningActivity || null,
           totalLessons: backendStats.totalLessons ?? c.totalLessons ?? 0,
           totalQuizzes: backendStats.totalQuizzes ?? c.totalQuizzes ?? 0,
           totalMissions: backendStats.totalMissions ?? c.totalMissions ?? 0,
@@ -140,9 +136,6 @@ export function useDashboardStats() {
           accountRenewalTrend: null,
           dailyActivity: dailyActivityData,
           courseEnrollments: backendStats.courseEnrollments ?? c.totalEnrollments ?? 0,
-          activeLearners: null,
-          lessonCompletion: null,
-          quizAttempts: null,
           securityStats: backendStats.securityStats || null,
           systemUsage: backendStats.systemUsage || null,
           systemHealth: backendStats.systemStatus || backendStats.systemHealth || "healthy",
@@ -200,13 +193,8 @@ export function useDashboardStats() {
         (c) => c.status === "published" || c.status === "active"
       ).length;
       const draftCourses = coursesList.filter((c) => c.status === "draft").length;
+      const pendingCourses = coursesList.filter((c) => c.status === "pending").length;
       const archivedCourses = coursesList.filter((c) => c.status === "archived").length;
-
-      const coursesByStatus = [
-        { status: "Published", label: "เผยแพร่แล้ว", count: publishedCourses, color: "#0D9488" },
-        { status: "Draft", label: "ฉบับร่าง", count: draftCourses, color: "#94A3B8" },
-        { status: "Archived", label: "เก็บถาวร", count: archivedCourses, color: "#64748B" },
-      ];
 
       // --- Domain 3: Instructor Calculations ---
       const activeInstructors = usersList.filter(
@@ -248,8 +236,8 @@ export function useDashboardStats() {
         totalCourses,
         publishedCourses,
         draftCourses,
+        pendingCourses,
         archivedCourses,
-        coursesByStatus,
 
         // 3. Instructors
         totalInstructors: instructorsCount,
@@ -267,9 +255,7 @@ export function useDashboardStats() {
 
         // 5. Learning Activity
         courseEnrollments,
-        activeLearners: null,
-        lessonCompletion: null,
-        quizAttempts: null,
+        learningActivity: null,
       });
     } catch (err) {
       console.error("Failed to load dashboard overview data:", err);

@@ -12,16 +12,18 @@ import StatCard from "./StatCard";
  * - Archived (เก็บถาวร)
  *
  * Chart:
- * - Course Status distribution (Published vs Draft vs Archived)
+ * - Course Status distribution (Published / Draft / Pending / Archived)
  */
 function CoursesOverviewSection({ stats }) {
   const total = stats.totalCourses || 0;
   const published = stats.publishedCourses || 0;
   const draft = stats.draftCourses || 0;
+  const pending = stats.pendingCourses || 0;
   const archived = stats.archivedCourses || 0;
 
   // Compute percentages based on total courses
   const publishedPct = total > 0 ? ((published / total) * 100).toFixed(1) : "0.0";
+  const pendingPct = total > 0 ? ((pending / total) * 100).toFixed(1) : "0.0";
   const draftPct = total > 0 ? ((draft / total) * 100).toFixed(1) : "0.0";
   const archivedPct = total > 0 ? ((archived / total) * 100).toFixed(1) : "0.0";
 
@@ -47,6 +49,17 @@ function CoursesOverviewSection({ stats }) {
       bgLight: "bg-slate-50",
       badge: "ฉบับร่าง",
       badgeClass: "bg-slate-100 text-slate-700",
+    },
+    {
+      status: "รอตรวจ",
+      count: pending,
+      percentage: pendingPct,
+      color: "#D97706",
+      barClass: "bg-amber-500",
+      textClass: "text-amber-700",
+      bgLight: "bg-amber-50",
+      badge: "รอตรวจก่อนเผยแพร่",
+      badgeClass: "bg-amber-100 text-amber-800",
     },
     {
       status: "เก็บถาวร",
@@ -82,7 +95,7 @@ function CoursesOverviewSection({ stats }) {
       </div>
 
       {/* Summary Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           title="คอร์สทั้งหมด"
           value={stats.totalCourses}
@@ -103,6 +116,13 @@ function CoursesOverviewSection({ stats }) {
           subtitle="อยู่ระหว่างการจัดทำ"
           domain="slate"
           iconType="clock"
+        />
+        <StatCard
+          title="รอตรวจ"
+          value={pending}
+          subtitle="ส่งขอเผยแพร่ รออนุมัติ"
+          domain="amber"
+          iconType="alert"
         />
         <StatCard
           title="เก็บถาวร"
@@ -152,7 +172,7 @@ function CoursesOverviewSection({ stats }) {
         </div>
 
         {/* Status Breakdown Details */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {statusDistribution.map((item) => (
             <div
               key={item.status}

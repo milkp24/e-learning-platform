@@ -48,52 +48,23 @@ function InstructorOverviewSection({ stats }) {
         <StatCard
           title="ผู้สอนที่พร้อมใช้งาน"
           value={stats.activeInstructors}
-          subtitle="ผู้สอนที่มีสถานะพร้อมใช้งาน"
+          subtitle="บัญชีผู้สอนที่สถานะปกติ"
           domain="teal"
           iconType="check"
         />
         <StatCard
           title="ผู้สอนที่มีคอร์สในระบบ"
           value={stats.instructorsWithCourses}
-          subtitle="ผู้สอนที่มีคอร์สในความรับผิดชอบ"
+          subtitle="เป็นเจ้าของคอร์สอย่างน้อย 1 คอร์ส"
           domain="jade"
           iconType="courses"
         />
       </div>
 
-      {/* Instructor Activity & Analytics Container (Coming Soon) */}
-      <div className="rounded-[16px] border border-dashed border-[#CBD5E1] bg-[#FAFAFA] p-6 sm:p-8 text-center flex flex-col items-center justify-center">
-        <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 mb-3 shadow-2xs">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-
-        <div className="flex items-center gap-2 mb-2">
-          <h3 className="text-base font-black text-[#26332F]">
-            ระบบวิเคราะห์ผลการสอนและกิจกรรมของผู้สอน
-          </h3>
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/70 border border-amber-200/60 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-            เร็วๆ นี้
-          </span>
-        </div>
-
-        <p className="max-w-xl text-xs sm:text-sm text-[#6B7773] leading-relaxed">
-          ระบบวิเคราะห์ประสิทธิภาพของผู้สอน เช่น ชั่วโมงการสอนเฉลี่ย อัตราความพึงพอใจของผู้เรียน
-          และการมีส่วนร่วมในห้องเรียน จะเปิดให้ใช้งานในเวอร์ชันถัดไป
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-white border border-[#E5E9E7] px-3 py-1 rounded-lg">
-            <LuCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-            <span>ข้อมูลผู้สอน {stats.totalInstructors} ท่านพร้อมใช้งานในระบบ</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-white border border-[#E5E9E7] px-3 py-1 rounded-lg">
-            <LuCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-            <span>ผู้สอนที่มีคอร์ส {stats.instructorsWithCourses} ท่านมีรายวิชาที่เปิดสอนแล้ว</span>
-          </span>
-        </div>
-      </div>
+      <p className="text-xs text-[#6B7773] flex items-center gap-1.5">
+        <LuCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+        นับเฉพาะบัญชีที่บทบาทหลักคือผู้สอน (บัญชีที่เป็น Admin ด้วยนับในกลุ่มผู้ดูแลระบบ) ตรงกับสถิติผู้ใช้งานด้านบน
+      </p>
     </section>
   );
 }
