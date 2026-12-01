@@ -366,7 +366,8 @@ class TestExamProgressUnlockStability(unittest.TestCase):
     # TC-04: การทดสอบ Progress (ความก้าวหน้า) เชิงลึกทุกกรณี
     # =========================================================================
     def test_04a_progress_created_when_passing_first_lesson(self):
-        """TC-04A: Passing lesson 1 marks lesson_progress 'completed' and sets course progress."""
+        """TC-04A: Passing lesson 1 quiz records lesson_progress 'in_progress' (not completed) and sets course progress.
+        Phase 2 (I-01): บทจะเรียนจบเฉพาะเมื่อกดปุ่ม "เรียนจบแล้ว" สอบผ่านไม่นับเป็นการจบบท"""
         # Clean progress before test for student A on this course
         LessonProgress.query.filter_by(user_id=self.student_a.user_id, lesson_id=self.lesson_1.lesson_id).delete()
         LearningProgress.query.filter_by(user_id=self.student_a.user_id, course_id=self.course.classroom_id).delete()
@@ -394,19 +395,28 @@ class TestExamProgressUnlockStability(unittest.TestCase):
         # Check LessonProgress in DB
         lp = LessonProgress.query.filter_by(user_id=self.student_a.user_id, lesson_id=self.lesson_1.lesson_id).first()
         self.assertIsNotNone(lp, "LessonProgress must be created upon passing quiz.")
-        self.assertEqual(lp.status, "completed")
+        self.assertEqual(lp.status, "in_progress")
 
         # Check LearningProgress in DB
         cp = LearningProgress.query.filter_by(user_id=self.student_a.user_id, course_id=self.course.classroom_id).first()
         self.assertIsNotNone(cp, "LearningProgress must be created upon passing quiz.")
 
-        # Assert formula: 1 of 2 lessons completed = 50.0%
-        expected_pct = round((1 / 2) * 100, 1)  # 50.0%
+        # Assert formula: 0 of 2 lessons completed = 0.0% (สอบผ่านไม่ได้ทำให้บทจบ)
+        expected_pct = 0.0
         print(f"[TEST 4A AUDIT] Current LearningProgress percent: {float(cp.progress_percent)}% (Expected from formula: {expected_pct}%)")
         self.assertEqual(float(cp.progress_percent), expected_pct, f"Course progress should be {expected_pct}% (1/2 lessons), but found {float(cp.progress_percent)}%")
 
     def test_04b_progress_advancement_from_lesson1_to_lesson2(self):
-        """TC-04B: Passing lesson 2 (after lesson 1) advances progress to 100% and status 'completed'."""
+        """TC-04B: After the student marks lessons 1-2 as completed, passing the lesson 2 quiz recomputes
+        course progress to 100% / 'completed' and never downgrades a completed lesson."""
+        for lesson in (self.lesson_1, self.lesson_2):
+            lp = LessonProgress.query.filter_by(user_id=self.student_a.user_id, lesson_id=lesson.lesson_id).first()
+            if lp is None:
+                lp = LessonProgress(user_id=self.student_a.user_id, lesson_id=lesson.lesson_id)
+                db.session.add(lp)
+            lp.status = "completed"
+        db.session.commit()
+
         quiz2, (q1, o1_a, _), (q2, _, _), (q3, o3_a, o3_b, o3_c) = self._create_test_quiz(
             "TC04B Lesson 2 Quiz",
             lesson_id=self.lesson_2.lesson_id,
@@ -426,7 +436,7 @@ class TestExamProgressUnlockStability(unittest.TestCase):
         }
         self.client.post(f"/api/v1/quizzes/{quiz2.quiz_id}/submit", headers=self.headers_stda, json=payload)
 
-        # Lesson 2 must be completed
+        # Lesson 2 must stay completed
         lp2 = LessonProgress.query.filter_by(user_id=self.student_a.user_id, lesson_id=self.lesson_2.lesson_id).first()
         self.assertIsNotNone(lp2)
         self.assertEqual(lp2.status, "completed")
@@ -459,10 +469,10 @@ class TestExamProgressUnlockStability(unittest.TestCase):
         res = self.client.post(f"/api/v1/quizzes/{quiz_lesson_only.quiz_id}/submit", headers=self.headers_stdb, json=payload)
         self.assertEqual(res.status_code, 200)
 
-        # Check if LessonProgress was recorded for student B
+        # Check if LessonProgress was recorded for student B (เริ่มเรียน ยังไม่จบ)
         lp = LessonProgress.query.filter_by(user_id=self.student_b.user_id, lesson_id=self.lesson_1.lesson_id).first()
         self.assertIsNotNone(lp)
-        self.assertEqual(lp.status, "completed")
+        self.assertEqual(lp.status, "in_progress")
 
         # Check if LearningProgress was recorded for student B
         cp = LearningProgress.query.filter_by(user_id=self.student_b.user_id, course_id=self.course.classroom_id).first()

@@ -457,9 +457,10 @@ class TestRealE2EVerification(unittest.TestCase):
     def test_10_ex_e2e_017_progress_tracking(self):
         """EX-E2E-017: Progress tracking - lesson_progress, learning_activities, mission_progress."""
         # 1. Lesson Progress
+        # Phase 2 (I-01): ส่งแบบฝึกหัดผ่านแค่บันทึกว่าเริ่มเรียน บทจบเมื่อกดปุ่ม "เรียนจบแล้ว" เท่านั้น
         lp = LessonProgress.query.filter_by(user_id=self.student.user_id, lesson_id=self.lesson.lesson_id).first()
         self.assertIsNotNone(lp)
-        self.assertEqual(lp.status, "completed")
+        self.assertEqual(lp.status, "in_progress")
 
         # 2. Learning Activity Event
         event = LearningActivity.query.filter_by(

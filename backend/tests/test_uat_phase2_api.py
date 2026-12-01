@@ -189,6 +189,9 @@ class TestUATPhase2API(unittest.TestCase):
         res = self.ok(self.c.post(f"{API}/exercises/{self.s['ex']}/submit", headers=self.h["stu"],
                                   json={"answers": {self.s["act_fill"]: "read"}}))["result"]
         self.assertTrue(res["activity_feedback"][self.s["act_fill"]]["is_correct"])
+        # I-01: ทำแบบฝึกหัดผ่านไม่ถือว่าเรียนจบบท (ต้องกดปุ่ม "เรียนจบแล้ว")
+        lp = LessonProgress.query.filter_by(user_id=self.u["stu"].user_id, lesson_id=self.l1.lesson_id).first()
+        self.assertEqual(lp.status, "in_progress")
 
     # ================= แบบทดสอบ UAT-011 ถึง 025 =================
     def test_uat_011_create_quiz(self):
@@ -250,8 +253,9 @@ class TestUATPhase2API(unittest.TestCase):
 
     def test_uat_018_question_image_shown(self):
         """UAT-018 แสดงรูปภาพในคำถามแก่ผู้เรียน (หลังเรียนบทที่ 1 จบ)"""
+        # ผู้เรียนกด "เรียนจบแล้ว" ในบทที่ 1 (จำลองด้วยการบันทึกสถานะตรง)
         lp = LessonProgress.query.filter_by(user_id=self.u["stu"].user_id, lesson_id=self.l1.lesson_id).first()
-        if lp is None:  # ส่งแบบฝึกหัดผ่านใน UAT-010 อาจบันทึกว่าเรียนจบบทแล้ว
+        if lp is None:
             lp = LessonProgress(user_id=self.u["stu"].user_id, lesson_id=self.l1.lesson_id)
             db.session.add(lp)
         lp.status = "completed"

@@ -476,22 +476,19 @@ def submit_quiz_attempt(
                     else:
                         unlocked_skill_names.append(sk_name)
 
+                # Phase 2 (I-01): สอบผ่านไม่ถือว่าเรียนจบบท
+                # บทจะ "เรียนจบแล้ว" เฉพาะเมื่อผู้เรียนกดปุ่มเรียนจบแล้ว ที่นี่แค่บันทึกว่าเริ่มเรียนบทนี้แล้ว
                 if quiz.lesson_id:
                     l_prog = LessonProgress.query.filter_by(
                         user_id=user_id,
                         lesson_id=quiz.lesson_id
                     ).first()
                     if not l_prog:
-                        l_prog = LessonProgress(
+                        db.session.add(LessonProgress(
                             user_id=user_id,
                             lesson_id=quiz.lesson_id,
-                            status="completed",
-                            completed_at=now_time
-                        )
-                        db.session.add(l_prog)
-                    else:
-                        l_prog.status = "completed"
-                        l_prog.completed_at = now_time
+                            status="in_progress",
+                        ))
                     db.session.flush()
 
                 # Dynamic Course Progress Calculation (Dual-Pointer: direct course_id or via lesson -> chapter -> course)

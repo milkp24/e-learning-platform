@@ -426,10 +426,10 @@ class TestUatExerciseSuite(unittest.TestCase):
         self.assertIsNotNone(user_xp)
         self.assertEqual(user_xp.amount, 50)
 
-        # Verify LessonProgress updated to completed
+        # Phase 2 (I-01): ทำแบบฝึกหัดผ่านแค่บันทึกว่าเริ่มเรียน ไม่ถือว่าเรียนจบบท
         prog = LessonProgress.query.filter_by(user_id=self.student1.user_id, lesson_id=self.lesson.lesson_id).first()
         self.assertIsNotNone(prog)
-        self.assertEqual(prog.status, "completed")
+        self.assertEqual(prog.status, "in_progress")
 
         # UAT-EX-023: Get Result
         res_endpoint = self.client.get(f"/api/v1/exercises/{ex_id}/result", headers=self.std1_headers)

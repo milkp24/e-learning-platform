@@ -1035,22 +1035,20 @@ class ExerciseService:
         attempt.submitted_at = now
 
         # Update Progress Tracking (Module 4)
+        # Phase 2 (I-01): ทำแบบฝึกหัดผ่านไม่ถือว่าเรียนจบบท
+        # บทจะ "เรียนจบแล้ว" เฉพาะเมื่อผู้เรียนกดปุ่มเรียนจบแล้ว (ต้องดูวิดีโอถึงเกณฑ์ก่อน)
+        # ที่นี่แค่บันทึกว่าเริ่มเรียนบทนี้แล้ว ถ้ายังไม่มีสถานะ
         if exercise.lesson_id:
             lesson_prog = LessonProgress.query.filter_by(
                 user_id=user.user_id,
                 lesson_id=exercise.lesson_id
             ).first()
             if not lesson_prog:
-                lesson_prog = LessonProgress(
+                db.session.add(LessonProgress(
                     user_id=user.user_id,
                     lesson_id=exercise.lesson_id,
-                    status="completed" if is_passed else "in_progress",
-                    completed_at=now if is_passed else None
-                )
-                db.session.add(lesson_prog)
-            elif is_passed:
-                lesson_prog.status = "completed"
-                lesson_prog.completed_at = now
+                    status="in_progress",
+                ))
 
         # Record event in learning_activities
         event = LearningActivity(

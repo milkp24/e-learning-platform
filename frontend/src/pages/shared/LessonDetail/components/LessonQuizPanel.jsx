@@ -7,7 +7,7 @@ import quizService from "../../../../features/quizzes/services/quizService";
  * LessonQuizPanel — แบบทดสอบท้ายบทของบทเรียนนี้ (Phase 2 ข้อ 15, UAT-046)
  * ดึงแบบทดสอบของคอร์สแล้วแสดงเฉพาะที่ผูกกับบทเรียนปัจจุบัน
  * ถ้าบทยังไม่เรียนจบ จะแสดงข้อความชวนให้เรียนให้จบก่อน แต่ยังกดเข้าได้
- * (การปลดล็อกบทถัดไปเกิดจากการเรียนจบหรือสอบผ่าน ตามที่ Backend กำหนด)
+ * (บทถัดไปปลดล็อกเมื่อกดปุ่ม "เรียนจบแล้ว" เท่านั้น สอบผ่านไม่นับเป็นการจบบท — Phase 2 I-01)
  */
 function LessonQuizPanel({ classroomId, lessonId, isCompleted = false }) {
   const [quizzes, setQuizzes] = useState([]);
