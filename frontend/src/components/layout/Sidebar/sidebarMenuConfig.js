@@ -1,19 +1,13 @@
 import {
   LuHouse as LuHome,
   LuBookOpen,
-  LuFlaskConical,
-  LuRadio,
-  LuTrophy,
   LuClipboardList,
   LuTrendingUp,
-  LuAward,
-  LuFlame,
   LuShield,
   LuShieldCheck,
   LuChartBar as LuBarChart3,
   LuUsers,
   LuBookMarked,
-  LuTarget,
   LuSettings,
   LuLock,
   LuBuilding,
@@ -50,24 +44,6 @@ export const getGuestMenu = () => [
         icon: LuBookOpen,
         type: "link",
       },
-      {
-        label: "ห้องแล็บจำลอง",
-        icon: LuFlaskConical,
-        type: "locked",
-        featureName: "ห้องแล็บจำลอง",
-      },
-      {
-        label: "ห้องเรียนสด",
-        icon: LuRadio,
-        type: "locked",
-        featureName: "ห้องเรียนสด",
-      },
-      {
-        label: "ภารกิจท้าทาย",
-        icon: LuTrophy,
-        type: "locked",
-        featureName: "ภารกิจท้าทาย",
-      },
     ],
   },
 ];
@@ -101,26 +77,6 @@ export const getStudentMenu = ({ isAdmin = false, isSuperAdmin = false } = {}) =
           icon: LuBookMarked,
           type: "link",
         },
-        {
-          label: "บันทึกการเรียนรู้",
-          path: "/journals",
-          icon: LuClipboardList,
-          type: "link",
-        },
-        {
-          label: "ห้องแล็บจำลอง",
-          path: "/student/home",
-          hash: "#lab",
-          icon: LuFlaskConical,
-          type: "hash",
-        },
-        {
-          label: "ห้องเรียนสด",
-          path: "/student/home",
-          hash: "#live",
-          icon: LuRadio,
-          type: "hash",
-        },
       ],
     },
     {
@@ -128,32 +84,16 @@ export const getStudentMenu = ({ isAdmin = false, isSuperAdmin = false } = {}) =
       hasDivider: true,
       items: [
         {
-          label: "ภารกิจท้าทาย",
-          path: "/student/home",
-          hash: "#quest",
-          icon: LuTrophy,
-          type: "hash",
+          label: "บันทึกการเรียนรู้",
+          path: "/journals",
+          icon: LuClipboardList,
+          type: "link",
         },
         {
-          label: "ความคืบหน้า",
-          path: "/student/home",
-          hash: "#progress",
+          label: "ผลการเรียนของฉัน",
+          path: "/my-results",
           icon: LuTrendingUp,
-          type: "hash",
-        },
-        {
-          label: "ความสำเร็จ",
-          path: "/student/home",
-          hash: "#achievement",
-          icon: LuAward,
-          type: "hash",
-        },
-        {
-          label: "สถิติการเรียน",
-          path: "/student/home",
-          hash: "#streak",
-          icon: LuFlame,
-          type: "hash",
+          type: "link",
         },
       ],
     },
@@ -182,7 +122,7 @@ export const getStudentMenu = ({ isAdmin = false, isSuperAdmin = false } = {}) =
 export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}) => {
   const sections = [
     {
-      title: "การจัดการผู้สอน",
+      title: "เมนูหลัก",
       items: [
         {
           label: "ภาพรวมการสอน",
@@ -245,25 +185,6 @@ export const getInstructorMenu = ({ isAdmin = false, isSuperAdmin = false } = {}
         },
       ],
     },
-    {
-      title: "การติดตามและประเมินผล",
-      items: [
-        {
-          label: "นักเรียน & ความคืบหน้า",
-          path: "/instructor/home",
-          hash: "#students",
-          icon: LuUsers,
-          type: "hash",
-        },
-        {
-          label: "รายงานผลการเรียน",
-          path: "/instructor/home",
-          hash: "#reports",
-          icon: LuTrendingUp,
-          type: "hash",
-        },
-      ],
-    },
   ];
 
   if (isAdmin) {
@@ -321,6 +242,7 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
     );
   }
 
+  // การจัดการระบบ: เฉพาะ Super Admin
   const systemItems = [];
   if (isSuperAdmin) {
     systemItems.push(
@@ -331,25 +253,19 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
         type: "link",
       },
       {
-        label: "ตั้งค่าระบบ",
-        path: "/admin/settings",
-        icon: LuSettings,
-        type: "link",
-      },
-      {
         label: "ความปลอดภัยระบบ",
         path: "/admin/security",
         icon: LuShield,
         type: "link",
+      },
+      {
+        label: "ตั้งค่าระบบ",
+        path: "/admin/settings",
+        icon: LuSettings,
+        type: "link",
       }
     );
   }
-  systemItems.push({
-    label: "รายงานและสถิติวิเคราะห์",
-    path: "/admin/reports",
-    icon: LuBarChart3,
-    type: "link",
-  });
 
   return [
     {
@@ -430,18 +346,20 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
           icon: LuBarChart3,
           type: "link",
         },
+      ],
+    },
+    {
+      title: "รายงาน",
+      items: [
         {
-          label: "ภารกิจท้าทาย",
-          path: "/admin/missions",
-          icon: LuTarget,
+          label: "รายงานและสถิติวิเคราะห์",
+          path: "/admin/reports",
+          icon: LuTrendingUp,
           type: "link",
         },
       ],
     },
-    {
-      title: "การจัดการระบบ",
-      items: systemItems,
-    },
+    ...(systemItems.length ? [{ title: "การจัดการระบบ", items: systemItems }] : []),
   ];
 };
 

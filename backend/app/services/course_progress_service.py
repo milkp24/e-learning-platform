@@ -263,3 +263,79 @@ class CourseProgressService:
                 row.append("" if not c or c["best_percentage"] is None else c["best_percentage"])
             w.writerow(row)
         return out.getvalue()
+
+
+def my_results(user: User) -> dict:
+    """
+    Phase 2 (เมนู "ผลการเรียนของฉัน"): ผลแบบทดสอบและแบบฝึกหัดทุกชุดที่ผู้ใช้เคยส่ง
+    เฉพาะของตัวเองเท่านั้น เรียงจากส่งล่าสุด
+    """
+    quiz_rows = {}
+    for a in QuizAttempt.query.filter(QuizAttempt.user_id == user.user_id, QuizAttempt.status.in_(FINISHED_QUIZ)):
+        r = quiz_rows.setdefault(a.quiz_id, {"attempts": 0, "best": None, "latest": None, "latest_at": None, "passed": False})
+        r["attempts"] += 1
+        pct = float(a.result.percentage) if a.result is not None and a.result.percentage is not None else None
+        if pct is not None:
+            r["best"] = pct if r["best"] is None else max(r["best"], pct)
+        r["passed"] = r["passed"] or bool(a.result is not None and a.result.is_passed)
+        if a.submitted_at and (r["latest_at"] is None or a.submitted_at > r["latest_at"]):
+            r["latest_at"], r["latest"] = a.submitted_at, pct
+    quizzes = {q.quiz_id: q for q in Quiz.query.filter(Quiz.quiz_id.in_(list(quiz_rows)))} if quiz_rows else {}
+    quiz_items = []
+    for qid, r in quiz_rows.items():
+        q = quizzes.get(qid)
+        if not q:
+            continue
+        course = q.course or (q.lesson.classroom if q.lesson else None)
+        cond = q.condition
+        quiz_items.append({
+            "quiz_id": str(qid), "title": q.title,
+            "course_id": str(course.classroom_id) if course else None, "course_title": course.title if course else None,
+            "lesson_title": q.lesson.title if q.lesson else None,
+            "attempts": r["attempts"], "max_attempts": cond.max_attempts if cond else None,
+            "best_percentage": r["best"], "latest_percentage": r["latest"], "is_passed": r["passed"],
+            "passing_score": float(cond.passing_score) if cond and cond.passing_score is not None else 70.0,
+            "last_submitted_at": _iso(r["latest_at"]),
+        })
+
+    ex_rows = {}
+    for a in ExerciseAttempt.query.filter(ExerciseAttempt.user_id == user.user_id, ExerciseAttempt.status.in_(FINISHED_EXERCISE)):
+        r = ex_rows.setdefault(a.exercise_id, {"attempts": 0, "best": None, "latest_at": None, "xp": 0})
+        r["attempts"] += 1
+        r["xp"] += int(a.xp_earned or 0)
+        r["best"] = float(a.score or 0) if r["best"] is None else max(r["best"], float(a.score or 0))
+        if a.submitted_at and (r["latest_at"] is None or a.submitted_at > r["latest_at"]):
+            r["latest_at"] = a.submitted_at
+    exercises = {e.exercise_id: e for e in Exercise.query.filter(Exercise.exercise_id.in_(list(ex_rows)))} if ex_rows else {}
+    ex_items = []
+    for eid, r in ex_rows.items():
+        e = exercises.get(eid)
+        if not e:
+            continue
+        lesson = e.lesson
+        course = lesson.classroom if lesson else None
+        pct = _pct(r["best"], e.total_score)
+        ex_items.append({
+            "exercise_id": str(eid), "title": e.title,
+            "course_id": str(course.classroom_id) if course else None, "course_title": course.title if course else None,
+            "lesson_title": lesson.title if lesson else None,
+            "attempts": r["attempts"], "best_score": r["best"], "total_score": float(e.total_score or 0),
+            "best_percentage": pct, "is_passed": pct is not None and pct >= 50.0, "xp_earned": r["xp"],
+            "last_submitted_at": _iso(r["latest_at"]),
+        })
+
+    key = lambda x: x["last_submitted_at"] or ""
+    quiz_items.sort(key=key, reverse=True)
+    ex_items.sort(key=key, reverse=True)
+    scored = [q["best_percentage"] for q in quiz_items if q["best_percentage"] is not None]
+    return {
+        "summary": {
+            "quizzes_taken": len(quiz_items),
+            "quizzes_passed": sum(1 for q in quiz_items if q["is_passed"]),
+            "average_best_percentage": round(sum(scored) / len(scored), 1) if scored else None,
+            "exercises_done": len(ex_items),
+            "xp_from_exercises": sum(e["xp_earned"] for e in ex_items),
+        },
+        "quizzes": quiz_items,
+        "exercises": ex_items,
+    }

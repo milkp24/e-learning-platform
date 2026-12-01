@@ -41,6 +41,7 @@ import AdminSecurity from "../../pages/admin/Security";
 import AdminReports from "../../pages/admin/Reports";
 import AdminAuditLog from "../../pages/admin/AuditLog";
 import QuizResults from "../../pages/admin/QuizResults";
+import MyResults from "../../pages/student/MyResults";
 
 // Shared Pages
 import Dashboard from "../../pages/shared/Dashboard";
@@ -184,6 +185,7 @@ function AppRoutes() {
             element={<TakeExercise />}
           />
           <Route path="/exercises/:exerciseId" element={<TakeExercise />} />
+          <Route path="/my-results" element={<MyResults />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

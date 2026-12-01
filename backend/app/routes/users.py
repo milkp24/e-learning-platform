@@ -19,6 +19,17 @@ def get_my_profile():
         return jsonify({"error": e.error, "message": e.message}), e.status_code
 
 
+@users_bp.route("/me/results", methods=["GET"])
+@jwt_required()
+def get_my_results():
+    """Phase 2: ผลแบบทดสอบและแบบฝึกหัดของผู้ใช้ปัจจุบัน (เมนู "ผลการเรียนของฉัน")"""
+    from app.services.course_progress_service import my_results
+    user = get_current_user()
+    if not user:
+        return jsonify({"error": "Unauthorized", "message": "กรุณาเข้าสู่ระบบ"}), 401
+    return jsonify(my_results(user)), 200
+
+
 @users_bp.route("/me/profile", methods=["PUT"])
 @jwt_required()
 def update_my_profile():

@@ -138,6 +138,19 @@ class TestGradebook(unittest.TestCase):
         self.assertIn("ann@gb.test", text)
         self.assertEqual(self.c.get(f"{API}/classrooms/{self.cid}/gradebook/export", headers=self.h_other).status_code, 403)
 
+    def test_06_my_results(self):
+        """เมนู "ผลการเรียนของฉัน": เห็นเฉพาะผลของตัวเอง"""
+        data = self.c.get(f"{API}/users/me/results", headers=self.h_s1).get_json()
+        self.assertEqual(data["summary"]["quizzes_taken"], 1)
+        self.assertEqual(data["summary"]["quizzes_passed"], 1)
+        self.assertEqual(data["quizzes"][0]["best_percentage"], 100.0)
+        self.assertEqual(data["quizzes"][0]["course_title"], "คอร์สคะแนน")
+        self.assertEqual(data["exercises"][0]["attempts"], 2)
+        self.assertEqual(data["exercises"][0]["best_percentage"], 90.0)
+        ben = self.c.get(f"{API}/users/me/results", headers={"Authorization": f"Bearer {create_access_token(identity=str(self.s2.user_id))}"}).get_json()
+        self.assertEqual((ben["quizzes"], ben["exercises"]), ([], []))
+        self.assertEqual(self.c.get(f"{API}/users/me/results").status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()
