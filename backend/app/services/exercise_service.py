@@ -7,6 +7,7 @@ from app.models.exercise import Exercise, ExerciseAttempt
 from app.models.classroom import Lesson, Classroom
 from app.models.gamification import UserXP, UserLevel, Level, Mission, MissionProgress
 from app.models.progress import LessonProgress, LearningActivity
+from app.services.audit_helper import record_audit
 from app.models.user import User
 from app.services.classroom_service import ClassroomService
 
@@ -457,6 +458,8 @@ class ExerciseService:
         )
 
         db.session.add(exercise)
+        db.session.flush()  # ให้ได้ exercise_id ก่อนบันทึก Audit Log
+        record_audit(user, "EXERCISE_CREATED", "exercise", exercise.exercise_id, {"title": exercise.title, "lesson_id": str(exercise.lesson_id)})
         db.session.commit()
         return exercise.to_dict()
 
@@ -502,6 +505,7 @@ class ExerciseService:
             exercise.checklists_data = [cls.validate_checklist_item(ch) for ch in data["checklists_data"]]
 
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "fields": sorted(k for k in (data or {}).keys())[:20]})
         db.session.commit()
         return exercise.to_dict()
 
@@ -520,6 +524,7 @@ class ExerciseService:
         if not cls.check_manage_permission(exercise, user):
             raise ExerciseServiceError("คุณไม่มีสิทธิ์ลบแบบฝึกหัดนี้", 403)
 
+        record_audit(user, "EXERCISE_DELETED", "exercise", exercise.exercise_id, {"title": exercise.title})
         db.session.delete(exercise)
         db.session.commit()
         return True
@@ -541,6 +546,7 @@ class ExerciseService:
         current.append(new_item)
         exercise.contents_data = current
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "add_content"})
         db.session.commit()
         return new_item
 
@@ -563,6 +569,7 @@ class ExerciseService:
         current[found_idx] = updated_item
         exercise.contents_data = current
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "update_content"})
         db.session.commit()
         return updated_item
 
@@ -582,6 +589,7 @@ class ExerciseService:
 
         exercise.contents_data = new_list
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "delete_content"})
         db.session.commit()
         return True
 
@@ -603,6 +611,7 @@ class ExerciseService:
         current.append(new_act)
         exercise.activities_data = current
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "add_activity"})
         db.session.commit()
         return new_act
 
@@ -625,6 +634,7 @@ class ExerciseService:
         current[found_idx] = updated_act
         exercise.activities_data = current
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "update_activity"})
         db.session.commit()
         return updated_act
 
@@ -644,6 +654,7 @@ class ExerciseService:
 
         exercise.activities_data = new_list
         exercise.updated_at = datetime.now(timezone.utc)
+        record_audit(user, "EXERCISE_UPDATED", "exercise", exercise.exercise_id, {"title": exercise.title, "change": "delete_activity"})
         db.session.commit()
         return True
 

@@ -87,6 +87,39 @@ export const adminService = {
     return response.data;
   },
 
+  // ตัวเลือกในตัวกรองหน้า Audit Log (GET /api/v1/admin/audit-logs/options)
+  async getAuditLogOptions() {
+    const response = await api.get("/admin/audit-logs/options");
+    return response.data;
+  },
+
+  // ส่งออก Audit Log ตามตัวกรองเป็น CSV (GET /api/v1/admin/audit-logs/export)
+  async downloadAuditLogCsv(params = {}) {
+    let response;
+    try {
+      response = await api.get("/admin/audit-logs/export", { params, responseType: "blob" });
+    } catch (err) {
+      const blob = err.response?.data;
+      if (blob instanceof Blob) {
+        try {
+          const data = JSON.parse(await blob.text());
+          if (data?.message) err.response.data = data;
+        } catch {
+          // ไม่ใช่ JSON ใช้ข้อความเดิม
+        }
+      }
+      throw err;
+    }
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "audit-log.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
+
   // ดึงรายชื่อบุคลากรผู้ดูแลระบบจริง (Super Admin + Admin) (GET /api/v1/admin/staff)
   async getStaff() {
     const response = await api.get("/admin/staff");

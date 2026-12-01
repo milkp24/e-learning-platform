@@ -450,6 +450,11 @@ def login():
     # ใช้ check_password_hash ของ werkzeug.security ผ่าน user.check_password
     # หากไม่พบผู้ใช้ หรือ รหัสผ่านไม่ถูกต้อง ให้ส่งข้อความกลาง ไม่เปิดเผยว่าอีเมลมีอยู่หรือไม่
     if not user or not user.check_password(str(password)):
+        # Phase 2 ข้อ 20: บันทึกการเข้าสู่ระบบไม่สำเร็จ (ไม่เก็บรหัสผ่าน)
+        from app.services.audit_helper import record_audit
+        record_audit(user, "USER_LOGIN_FAILED", "user", user.user_id if user else None,
+                     {"email": email_clean[:255], "reason": "wrong_password" if user else "unknown_email"})
+        db.session.commit()
         return jsonify({
             "error": "Unauthorized",
             "message": "อีเมลหรือรหัสผ่านไม่ถูกต้อง"
@@ -457,6 +462,9 @@ def login():
 
     # 4. ตรวจสอบสถานะบัญชีผู้ใช้
     if user.status != "active":
+        from app.services.audit_helper import record_audit
+        record_audit(user, "USER_LOGIN_FAILED", "user", user.user_id, {"email": user.email, "reason": f"status_{user.status}"})
+        db.session.commit()
         return jsonify({
             "error": "Forbidden",
             "message": f"บัญชีนี้อยู่ในสถานะ {user.status} กรุณาติดต่อผู้ดูแลระบบ"
@@ -480,6 +488,8 @@ def login():
         expires_at=expires_at
     )
     db.session.add(db_refresh_token)
+    from app.services.audit_helper import record_audit
+    record_audit(user, "USER_LOGIN", "user", user.user_id, {"email": user.email})
     db.session.commit()
 
     # 7. กำหนด Primary Role ของผู้ใช้สำหรับการ Redirect และ Response
@@ -685,6 +695,11 @@ def logout():
         ).all()
         for t in active_tokens:
             t.revoked_at = datetime.now(timezone.utc)
+
+    # Phase 2 ข้อ 20: บันทึกการออกจากระบบ
+    if user_id:
+        from app.services.audit_helper import record_audit
+        record_audit(user_id, "USER_LOGOUT", "user", user_id)
 
     db.session.commit()
 

@@ -421,3 +421,25 @@ class Backup(db.Model):
             "created_by": str(self.created_by) if self.created_by else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+# ----------------------------------------------------------------------
+# Phase 2 ข้อ 20: เติม IP Address ให้ Audit Log อัตโนมัติ
+# บันทึก Log จากหลายจุดในระบบ บางจุดไม่ได้ส่ง ip_address มา จึงเติมจาก request ปัจจุบันให้
+# ----------------------------------------------------------------------
+from sqlalchemy import event  # noqa: E402
+
+
+def client_ip() -> str | None:
+    """IP ของผู้เรียก API (รองรับ reverse proxy ผ่าน X-Forwarded-For)"""
+    from flask import has_request_context, request
+    if not has_request_context():
+        return None
+    forwarded = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return (forwarded or request.remote_addr or "")[:45] or None
+
+
+@event.listens_for(AuditLog, "before_insert")
+def _fill_audit_ip(mapper, connection, target):
+    if not target.ip_address:
+        target.ip_address = client_ip()

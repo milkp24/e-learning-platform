@@ -21,6 +21,7 @@ import {
   LuClipboardCheck,
   LuCirclePlus,
   LuCode,
+  LuHistory,
 } from "react-icons/lu";
 
 /**
@@ -313,6 +314,12 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
   if (isSuperAdmin) {
     systemItems.push(
       {
+        label: "Audit Log",
+        path: "/admin/audit-logs",
+        icon: LuHistory,
+        type: "link",
+      },
+      {
         label: "ตั้งค่าระบบ",
         path: "/admin/settings",
         icon: LuSettings,
@@ -415,7 +422,7 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
       ],
     },
     {
-      title: "ระบบและการตั้งค่า",
+      title: "การจัดการระบบ",
       items: systemItems,
     },
   ];

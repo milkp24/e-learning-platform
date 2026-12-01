@@ -39,6 +39,7 @@ import AdminMissions from "../../pages/admin/Missions";
 import AdminSettings from "../../pages/admin/Settings";
 import AdminSecurity from "../../pages/admin/Security";
 import AdminReports from "../../pages/admin/Reports";
+import AdminAuditLog from "../../pages/admin/AuditLog";
 
 // Shared Pages
 import Dashboard from "../../pages/shared/Dashboard";
@@ -106,6 +107,7 @@ function AppRoutes() {
           <Route path="/admin/roles" element={<AdminRoles />} />
           <Route path="/admin/security" element={<AdminSecurity />} />
           <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route path="/admin/audit-logs" element={<AdminAuditLog />} />
         </Route>
       </Route>
 

@@ -12,6 +12,7 @@ from app.models.quiz import (
 from app.models.user import User
 from app.models.classroom import Classroom, ClassroomMember, Lesson
 from app.services.quiz.timing import compute_time_difference_seconds
+from app.services.audit_helper import record_audit
 from app.utils.validators import clean_optional_text, clean_required_text, parse_optional_number
 
 
@@ -293,6 +294,8 @@ def create_quiz_service(
             passing_score=conditions.get("passing_score", 70.0),
         )
         db.session.add(condition)
+        record_audit(user, "QUIZ_CREATED", "quiz", new_quiz.quiz_id,
+                     {"title": new_quiz.title, "course_id": str(classroom_id)})
         db.session.commit()
 
         quiz_dict = new_quiz.to_dict(include_condition=True)
@@ -354,6 +357,8 @@ def update_quiz_service(
         quiz.condition.time_limit_minutes = conditions["time_limit_minutes"]
 
     try:
+        record_audit(user, "QUIZ_UPDATED", "quiz", quiz.quiz_id,
+                     {"title": quiz.title, "fields": sorted(k for k in data.keys())[:20]})
         db.session.commit()
         quiz_dict = quiz.to_dict(include_condition=True)
         return quiz_dict, "Quiz updated successfully.", 200
@@ -380,6 +385,7 @@ def delete_quiz_service(
         return False, "Access denied.", 403
 
     try:
+        record_audit(user, "QUIZ_DELETED", "quiz", quiz.quiz_id, {"title": quiz.title})
         db.session.delete(quiz)
         db.session.commit()
         return True, "Quiz deleted successfully.", 200
@@ -487,6 +493,9 @@ def add_question_to_quiz_service(
             )
             db.session.add(q_opt)
 
+        record_audit(user, "QUESTION_CREATED", "question", new_question.question_id,
+                     {"quiz_id": str(quiz_id), "quiz_title": quiz.title, "question_type": q_type,
+                      "question_text": question_text[:120]})
         db.session.commit()
 
         res_data = {
@@ -595,6 +604,9 @@ def update_question_service(
             db.session.add(q_opt)
 
     try:
+        record_audit(user, "QUESTION_UPDATED", "question", question.question_id,
+                     {"quiz_id": str(quiz_id), "question_text": (question.question_text or "")[:120],
+                      "fields": sorted(k for k in data.keys())[:20]})
         db.session.commit()
         return question.to_dict(include_options=True), "Question updated successfully.", 200
     except Exception as e:
@@ -627,6 +639,8 @@ def delete_question_service(
     try:
         db.session.delete(qq)
         question = db.session.get(Question, question_id)
+        record_audit(user, "QUESTION_DELETED", "question", question_id,
+                     {"quiz_id": str(quiz_id), "question_text": (question.question_text or "")[:120] if question else ""})
         if question:
             db.session.delete(question)
         db.session.commit()
