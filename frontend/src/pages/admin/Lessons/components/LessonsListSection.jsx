@@ -17,14 +17,14 @@ function LessonsListSection({
       <div className="flex items-center justify-between border-b border-[#E5E9E7] pb-4">
         <div>
           <h3 className="text-base font-bold text-[#26332F]">
-            โครงสร้างบทเรียน (Curriculum Outline)
+            โครงสร้างบทเรียน
           </h3>
           <p className="text-xs text-[#6B7773] mt-0.5">
             {selectedCourse ? selectedCourse.title : "กรุณาเลือกหลักสูตร"}
           </p>
         </div>
         <span className="rounded-full bg-[#FAFAFA] border border-[#E5E9E7] px-3 py-1 font-mono text-xs font-bold text-[#26332F]">
-          {lessons.length} Chapters
+          {lessons.length} บทเรียน
         </span>
       </div>
 

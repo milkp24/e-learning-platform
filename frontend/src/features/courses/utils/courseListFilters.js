@@ -51,7 +51,7 @@ export function getInstructorOptions(courses = []) {
   const map = new Map();
   courses.forEach((c) => {
     if (c.instructor_id && !map.has(String(c.instructor_id))) {
-      map.set(String(c.instructor_id), c.instructor_name || "ไม่ระบุชื่อ");
+      map.set(String(c.instructor_id), c.instructor_name || c.instructor_email || "ไม่ระบุชื่อ");
     }
   });
   return [...map.entries()]

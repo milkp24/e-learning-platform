@@ -383,6 +383,10 @@ class ClassroomService:
             c_dict["is_enrolled"] = str(c.classroom_id) in enrolled_classroom_ids
             c_dict["is_owner"] = bool(current_user and str(c.instructor_id) == str(current_user.user_id))
             c_dict.update(cls.course_capabilities(c, current_user))
+            if is_admin:
+                # Admin เท่านั้น: อีเมลผู้สอนไว้แสดงแทนชื่อเมื่อผู้สอนยังไม่ได้ตั้งชื่อที่แสดง
+                # (กันตัวกรองอาจารย์ขึ้น "ไม่ระบุชื่อ" ซ้ำหลายรายการ) ผู้ใช้ทั่วไปไม่เห็นอีเมล
+                c_dict["instructor_email"] = c.instructor.email if c.instructor else None
             results.append(c_dict)
 
         return {

@@ -132,3 +132,23 @@ def test_05_audit_details_legacy_python_dict_is_readable(ctx):
     stats = _stats(ctx)
     login_rows = [a for a in stats["recentActivities"] if a["action"] == "USER_LOGIN"]
     assert all(a["title"] == "เข้าสู่ระบบ" for a in login_rows)
+
+
+def test_06_instructor_email_only_for_admin(ctx):
+    """ตัวกรองอาจารย์: Admin ได้อีเมลผู้สอนไว้แสดงแทนชื่อ ส่วน Guest ไม่เห็นอีเมล"""
+    title = f"{PREFIX}noname {ctx['tag']}"
+    nameless = User(email=f"{PREFIX}noname_{ctx['tag']}@test.com", status="active")
+    nameless.set_password("Password123")
+    nameless.roles = [Role.query.filter_by(role_name="instructor").first()]
+    db.session.add(nameless)
+    db.session.flush()
+    db.session.add(Classroom(instructor_id=nameless.user_id, title=title, status="active"))
+    db.session.commit()
+
+    admin_list = ctx["c"].get("/api/v1/classrooms", headers=ctx["h"]).get_json()["classrooms"]
+    row = next(c for c in admin_list if c["title"] == title)
+    assert row["instructor_name"] is None
+    assert row["instructor_email"] == nameless.email
+
+    guest_list = ctx["c"].get("/api/v1/classrooms").get_json()["classrooms"]
+    assert all("instructor_email" not in c for c in guest_list)
