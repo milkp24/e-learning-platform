@@ -7,15 +7,17 @@ import { Link } from "react-router-dom";
 //   lessons  → /classrooms/:id/manage          (CourseContentManager)
 //   schools  → /classrooms/:id/access          (CourseAccess)
 //   learners → /classrooms/:id/access?tab=learners
+//   progress → /classrooms/:id/progress         (CourseProgress, Phase 2 ข้อ 18–19)
 // ======================================================
 
-export const COURSE_TAB_KEYS = ["detail", "lessons", "schools", "learners"];
+export const COURSE_TAB_KEYS = ["detail", "lessons", "schools", "learners", "progress"];
 
 const tabs = (id) => [
   { key: "detail", label: "รายละเอียดคอร์ส", to: `/classrooms/${id}` },
   { key: "lessons", label: "บทเรียน", to: `/classrooms/${id}/manage` },
   { key: "schools", label: "สิทธิ์โรงเรียน", to: `/classrooms/${id}/access` },
   { key: "learners", label: "ผู้เรียน (รายบุคคล)", to: `/classrooms/${id}/access?tab=learners` },
+  { key: "progress", label: "ความก้าวหน้า & คะแนน", to: `/classrooms/${id}/progress` },
 ];
 
 function CourseManageTabs({ classroomId, active, className = "" }) {

@@ -405,11 +405,15 @@ class TestUATPhase2API(unittest.TestCase):
         self.assertEqual(self.ok(self.c.get(f"{API}/quizzes", headers=self.h["inst2"]))["quizzes"], [])
 
     def test_uat_039_learner_progress(self):
-        """UAT-039 ความก้าวหน้าผู้เรียน (มุมผู้ดูแล): ผู้สอนดูรายชื่อผู้เรียนในคอร์สได้"""
-        # หมายเหตุ: ยังไม่มี API ความก้าวหน้ารายคนสำหรับผู้ดูแล (Phase 2 ข้อ 18) เทสต์นี้ตรวจเท่าที่มี
-        data = self.ok(self.c.get(f"{API}/classrooms/{self.cid}/learners", headers=self.h["inst"]))
-        self.assertIn("stu@uat2.test", str(data))
-        self.skipTest("ยังไม่มีหน้า/API ความก้าวหน้ารายคนสำหรับผู้ดูแล (ข้อ 18)")
+        """UAT-039 ความก้าวหน้าผู้เรียน: ผู้สอน/Admin ดูรายคนได้ อาจารย์อื่นและผู้เรียนดูไม่ได้"""
+        url = f"{API}/classrooms/{self.cid}/learners/{self.u['stu'].user_id}/progress"
+        data = self.ok(self.c.get(url, headers=self.h["inst"]))
+        self.assertEqual(data["lessons_total"], 2)
+        self.assertEqual(data["lessons"][0]["status"], "completed")  # กด "เรียนจบแล้ว" ใน UAT-018
+        self.assertGreaterEqual(len(data["exercises"][0]["attempts"]), 1)
+        self.ok(self.c.get(url, headers=self.h["admin"]))
+        self.assertEqual(self.c.get(url, headers=self.h["inst2"]).status_code, 403)
+        self.assertEqual(self.c.get(url, headers=self.h["stu"]).status_code, 403)
 
     def test_uat_040_scores(self):
         """UAT-040 ผลคะแนน: ผู้สอนเห็นผลของผู้เรียน ผู้เรียนเห็นเฉพาะของตัวเอง"""
@@ -417,6 +421,14 @@ class TestUATPhase2API(unittest.TestCase):
         self.assertEqual(len(data["attempts"]), 1)
         mine = self.ok(self.c.get(f"{API}/quizzes/{self.s['quiz']}/attempts", headers=self.h["stu2"]))
         self.assertEqual(mine["attempts"], [])
+        # ตารางคะแนนทั้งคอร์ส + Export CSV (Phase 2 ข้อ 19)
+        gb = self.ok(self.c.get(f"{API}/classrooms/{self.cid}/gradebook", headers=self.h["inst"]))
+        stu = [r for r in gb["learners"] if r["email"] == "stu@uat2.test"][0]
+        self.assertEqual(stu["quizzes"][self.s["quiz"]]["best_percentage"], 100.0)
+        csv_res = self.c.get(f"{API}/classrooms/{self.cid}/gradebook/export", headers=self.h["inst"])
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn("stu@uat2.test", csv_res.get_data(as_text=True))
+        self.assertEqual(self.c.get(f"{API}/classrooms/{self.cid}/gradebook", headers=self.h["inst2"]).status_code, 403)
 
     # ================= สิทธิ์ UAT-041 ถึง 042 =================
     def test_uat_041_student_blocked_from_admin(self):

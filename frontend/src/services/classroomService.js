@@ -34,6 +34,49 @@ export const classroomService = {
     return response.data;
   },
 
+  // Phase 2 ข้อ 18–19: ความก้าวหน้าและคะแนนของผู้เรียนทั้งคอร์ส (GET /api/v1/classrooms/:id/gradebook)
+  async getGradebook(classroomId) {
+    const response = await api.get(`/classrooms/${classroomId}/gradebook`);
+    return response.data;
+  },
+
+  // ความก้าวหน้ารายคน (GET /api/v1/classrooms/:id/learners/:userId/progress)
+  async getLearnerProgress(classroomId, userId) {
+    const response = await api.get(`/classrooms/${classroomId}/learners/${userId}/progress`);
+    return response.data;
+  },
+
+  // ดาวน์โหลดตารางคะแนนเป็น CSV (GET /api/v1/classrooms/:id/gradebook/export)
+  async downloadGradebookCsv(classroomId) {
+    let response;
+    try {
+      response = await api.get(`/classrooms/${classroomId}/gradebook/export`, { responseType: "blob" });
+    } catch (err) {
+      const blob = err.response?.data;
+      if (blob instanceof Blob) {
+        try {
+          const data = JSON.parse(await blob.text());
+          if (data?.message) err.response.data = data;
+        } catch {
+          // ไม่ใช่ JSON ใช้ข้อความเดิม
+        }
+      }
+      throw err;
+    }
+    const disposition = response.headers?.["content-disposition"] || "";
+    const match = disposition.match(/filename="?([^";]+)"?/);
+    const filename = match ? match[1] : "gradebook.csv";
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    return filename;
+  },
+
   // ค้นผู้ใช้เพื่อเพิ่มรายคน (GET /api/v1/classrooms/:id/learners/search?search=)
   async searchLearnerCandidates(classroomId, search) {
     const response = await api.get(`/classrooms/${classroomId}/learners/search`, { params: { search } });

@@ -47,6 +47,7 @@ import ClassroomDetail from "../../pages/shared/ClassroomDetail";
 import LessonDetail from "../../pages/shared/LessonDetail";
 import CourseContentManager from "../../pages/shared/CourseContentManager";
 import CourseAccess from "../../pages/shared/CourseAccess";
+import CourseProgress from "../../pages/shared/CourseProgress";
 import CourseCreate from "../../pages/shared/CourseCreate";
 import Profile from "../../pages/shared/Profile";
 import InfoPage from "../../pages/shared/InfoPage";
@@ -158,6 +159,10 @@ function AppRoutes() {
           <Route
             path="/classrooms/:classroomId/access"
             element={<CourseAccess />}
+          />
+          <Route
+            path="/classrooms/:classroomId/progress"
+            element={<CourseProgress />}
           />
           <Route path="/classrooms/new" element={<CourseCreate />} />
           <Route

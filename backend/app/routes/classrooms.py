@@ -1,8 +1,9 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, Response, request, jsonify
 from flask_jwt_extended import jwt_required
 from app.utils.decorators import roles_required, get_current_user
 from app.services.classroom_service import ClassroomService, ClassroomServiceError
 from app.services.course_access_service import CourseAccessService, CourseAccessError
+from app.services.course_progress_service import CourseProgressService
 from app.utils.errors import internal_error
 
 # =====================================================================
@@ -304,6 +305,42 @@ def list_course_learners(classroom_id):
     """ผู้เรียนของคอร์ส: ได้สิทธิ์จากโรงเรียน/ชั้นปี, เพิ่มรายคน, ลงทะเบียนแล้ว, ถูกยกเว้น"""
     user = get_current_user()
     return _access_call(lambda: CourseAccessService.list_learners(_managed_course(classroom_id, user)))
+
+
+@classrooms_bp.route("/<classroom_id>/gradebook", methods=["GET"])
+@roles_required("instructor", "admin")
+def course_gradebook(classroom_id):
+    """Phase 2 ข้อ 18–19: ความก้าวหน้าและคะแนนของผู้เรียนทุกคนในคอร์ส (ผู้สอนเจ้าของคอร์สและผู้ดูแล)"""
+    user = get_current_user()
+    return _access_call(lambda: CourseProgressService.gradebook(_managed_course(classroom_id, user)))
+
+
+@classrooms_bp.route("/<classroom_id>/gradebook/export", methods=["GET"])
+@roles_required("instructor", "admin")
+def export_course_gradebook(classroom_id):
+    """ส่งออกตารางคะแนนทั้งคอร์สเป็น CSV (เปิดด้วย Excel ได้)"""
+    user = get_current_user()
+    try:
+        course = _managed_course(classroom_id, user)
+        body = CourseProgressService.gradebook_csv(course)
+    except (ClassroomServiceError, CourseAccessError) as e:
+        return jsonify({"error": e.error, "message": e.message}), e.status_code
+    except Exception as e:
+        return internal_error(e)
+    filename = f"gradebook-{course.classroom_id}.csv"
+    return Response(
+        body,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@classrooms_bp.route("/<classroom_id>/learners/<user_id>/progress", methods=["GET"])
+@roles_required("instructor", "admin")
+def learner_progress(classroom_id, user_id):
+    """Phase 2 ข้อ 18 (UAT-039): ความก้าวหน้ารายคน สถานะรายบทและประวัติการทำแบบทดสอบ/แบบฝึกหัด"""
+    user = get_current_user()
+    return _access_call(lambda: CourseProgressService.learner_detail(_managed_course(classroom_id, user), user_id))
 
 
 @classrooms_bp.route("/<classroom_id>/learners/search", methods=["GET"])
