@@ -4,6 +4,8 @@
 # - gradebook(): ตารางรวมทั้งคอร์ส (ผู้เรียน x บทเรียน/แบบทดสอบ/แบบฝึกหัด)
 # - learner_detail(): ความก้าวหน้ารายคน (สถานะรายบท + ประวัติการทำทุกครั้ง)
 # - gradebook_csv(): ส่งออก CSV (UTF-8 BOM เปิดใน Excel ภาษาไทยได้)
+# - grant_quiz_waiver() / revoke_quiz_waiver(): ผู้สอนปลดล็อกบทถัดไปให้ผู้เรียนรายคน
+#   โดยไม่ต้องสอบแบบทดสอบท้ายบทผ่าน (คอร์สที่ require_quiz_pass)
 # ผู้ใช้ที่เรียกต้องจัดการคอร์สได้ (ตรวจที่ route ด้วย _managed_course)
 # =====================================================================
 import csv
@@ -13,10 +15,11 @@ import uuid
 from app.extensions import db
 from app.models.classroom import Classroom, Lesson
 from app.models.exercise import Exercise, ExerciseAttempt
-from app.models.progress import LessonProgress
+from app.models.progress import LessonProgress, LessonQuizWaiver
 from app.models.quiz import Quiz, QuizAttempt
 from app.models.user import User
 from app.services.course_access_service import CourseAccessService, CourseAccessError
+from app.services.audit_helper import record_audit
 
 FINISHED_QUIZ = ("completed", "submitted", "expired", "time_expired")
 FINISHED_EXERCISE = ("completed", "expired")
@@ -37,11 +40,9 @@ def _pct(score, total):
 class CourseProgressService:
     @staticmethod
     def _lessons(course: Classroom) -> list:
-        return (
-            Lesson.query.filter_by(classroom_id=course.classroom_id)
-            .order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc())
-            .all()
-        )
+        # นับเฉพาะบทที่ผู้เรียนเห็น (ไม่รวมฉบับร่าง) ให้ตรงกับลำดับการปลดล็อก
+        from app.services.lesson_service import LessonService
+        return LessonService.get_learner_lessons(course.classroom_id)
 
     @staticmethod
     def _quizzes(course: Classroom, lesson_ids: list) -> list:
@@ -180,15 +181,37 @@ class CourseProgressService:
             lp.lesson_id: lp
             for lp in LessonProgress.query.filter(LessonProgress.user_id == uid, LessonProgress.lesson_id.in_(lesson_ids))
         } if lesson_ids else {}
+        from app.services.lesson_service import LessonService
+        gates = LessonService.get_quiz_gates(course, user, lesson_ids)
+        waivers = {
+            w.lesson_id: w
+            for w in LessonQuizWaiver.query.filter(
+                LessonQuizWaiver.user_id == uid, LessonQuizWaiver.lesson_id.in_(lesson_ids)
+            )
+        } if lesson_ids else {}
+        locks = LessonService.compute_learner_locks(course, user, lessons)
         lesson_rows = []
         for l in lessons:
             lp = progress.get(l.lesson_id)
+            gate = gates.get(l.lesson_id)
+            w = waivers.get(l.lesson_id)
             lesson_rows.append({
                 "lesson_id": str(l.lesson_id),
                 "title": l.title,
                 "sequence_no": l.sequence_no,
                 "status": lp.status if lp else "not_started",
                 "completed_at": _iso(lp.completed_at) if lp else None,
+                "is_locked": not locks[l.lesson_id]["unlocked"],
+                "lock_reason": locks[l.lesson_id]["reason"],
+                # แบบทดสอบท้ายบท (None = บทนี้ไม่มี) พร้อมข้อมูลการปลดล็อกโดยผู้สอน
+                "quiz_gate": None if not gate else {
+                    **gate,
+                    "waiver": None if not w else {
+                        "granted_by": CourseAccessService._name(db.session.get(User, w.granted_by)) if w.granted_by else None,
+                        "reason": w.reason,
+                        "created_at": _iso(w.created_at),
+                    },
+                },
             })
         done = sum(1 for r in lesson_rows if r["status"] == "completed")
 
@@ -237,10 +260,63 @@ class CourseProgressService:
             "lessons_total": len(lesson_rows),
             "lessons_completed": done,
             "progress_percent": round(done / len(lesson_rows) * 100, 1) if lesson_rows else 0.0,
+            "require_quiz_pass": bool(course.require_quiz_pass),
             "lessons": lesson_rows,
             "quizzes": quiz_rows,
             "exercises": ex_rows,
         }
+
+    @classmethod
+    def _waiver_target(cls, course: Classroom, user_id, lesson_id) -> tuple[uuid.UUID, Lesson]:
+        try:
+            uid = uuid.UUID(str(user_id))
+            lid = uuid.UUID(str(lesson_id))
+        except (ValueError, TypeError):
+            raise CourseAccessError("รหัสผู้เรียนหรือบทเรียนไม่ถูกต้อง", 400)
+        if not any(r["user_id"] == str(uid) for r in cls._learner_rows(course)):
+            raise CourseAccessError("ไม่พบผู้เรียนคนนี้ในคอร์ส", 404)
+        lesson = db.session.get(Lesson, lid)
+        if not lesson or lesson.classroom_id != course.classroom_id:
+            raise CourseAccessError("ไม่พบบทเรียนนี้ในคอร์ส", 404)
+        return uid, lesson
+
+    @classmethod
+    def grant_quiz_waiver(cls, course: Classroom, actor: User, user_id, data: dict | None) -> dict:
+        """ปลดล็อกบทถัดไปให้ผู้เรียนรายคน โดยไม่ต้องสอบแบบทดสอบท้ายบทของ lesson_id ให้ผ่าน"""
+        data = data or {}
+        uid, lesson = cls._waiver_target(course, user_id, data.get("lesson_id"))
+        from app.services.lesson_service import LessonService
+        if lesson.lesson_id not in LessonService.get_quiz_gates(course, None, [lesson.lesson_id]):
+            raise CourseAccessError("บทนี้ไม่มีแบบทดสอบท้ายบท จึงไม่ต้องปลดล็อก", 400)
+        reason = data.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise CourseAccessError("เหตุผลต้องเป็นข้อความ", 400)
+        reason = (reason or "").strip()[:500] or None
+
+        waiver = LessonQuizWaiver.query.filter_by(user_id=uid, lesson_id=lesson.lesson_id).first()
+        if not waiver:
+            waiver = LessonQuizWaiver(user_id=uid, lesson_id=lesson.lesson_id)
+            db.session.add(waiver)
+        waiver.granted_by = actor.user_id
+        waiver.reason = reason
+        record_audit(actor, "LESSON_QUIZ_WAIVED", "lesson", lesson.lesson_id, {
+            "course_id": str(course.classroom_id), "learner_id": str(uid), "reason": reason,
+        })
+        db.session.commit()
+        return {"message": f"ปลดล็อกบทถัดไปจาก \"{lesson.title}\" ให้ผู้เรียนแล้ว"}
+
+    @classmethod
+    def revoke_quiz_waiver(cls, course: Classroom, actor: User, user_id, lesson_id) -> dict:
+        uid, lesson = cls._waiver_target(course, user_id, lesson_id)
+        waiver = LessonQuizWaiver.query.filter_by(user_id=uid, lesson_id=lesson.lesson_id).first()
+        if not waiver:
+            raise CourseAccessError("ผู้เรียนคนนี้ไม่ได้ถูกปลดล็อกบทนี้ไว้", 404)
+        db.session.delete(waiver)
+        record_audit(actor, "LESSON_QUIZ_WAIVER_REVOKED", "lesson", lesson.lesson_id, {
+            "course_id": str(course.classroom_id), "learner_id": str(uid),
+        })
+        db.session.commit()
+        return {"message": "ยกเลิกการปลดล็อกแล้ว ผู้เรียนต้องสอบให้ผ่านก่อนเข้าบทถัดไป"}
 
     @classmethod
     def gradebook_csv(cls, course: Classroom) -> str:

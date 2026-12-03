@@ -120,8 +120,17 @@ def start_lesson(lesson_id):
 @lessons_bp.route("/lessons/<lesson_id>/complete", methods=["POST"])
 @jwt_required()
 def complete_lesson(lesson_id):
-    """ปุ่ม "เรียนจบแล้ว" (ต้องดูวิดีโอทุกคลิปในบทถึง 90% ก่อน)"""
+    """ปุ่ม "เรียนจบแล้ว" (ต้องดูวิดีโอทุกคลิปในบทถึง 90% และตอบคำถามแทรกครบทุกข้อก่อน)"""
     return _progress_response(lambda: LessonService.complete_lesson(lesson_id, get_current_user()))
+
+
+@lessons_bp.route("/contents/<content_id>/check-answer", methods=["POST"])
+@jwt_required()
+def answer_check(content_id):
+    """ตอบคำถามแทรกในบทเรียน: ตรวจทันทีพร้อมเฉลยและคำอธิบาย (ตอบซ้ำได้)"""
+    return _progress_response(
+        lambda: LessonService.answer_check(content_id, get_current_user(), request.get_json(silent=True))
+    )
 
 
 @lessons_bp.route("/contents/<content_id>/progress", methods=["PUT"])

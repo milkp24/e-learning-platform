@@ -541,6 +541,7 @@ class ClassroomService:
             icon=icon,
             category_id=category_id,
             visibility=cls.normalize_visibility(data.get("visibility") or COURSE_VISIBILITY_PUBLIC),
+            require_quiz_pass=bool(data.get("require_quiz_pass", True)),
             status=COURSE_STATUS_DRAFT
         )
 
@@ -650,6 +651,11 @@ class ClassroomService:
 
         if "visibility" in data:
             classroom.visibility = cls.normalize_visibility(data.get("visibility"))
+
+        if "require_quiz_pass" in data:
+            if not isinstance(data.get("require_quiz_pass"), bool):
+                raise ClassroomServiceError("require_quiz_pass ต้องเป็น true หรือ false", 400, "Validation Error")
+            classroom.require_quiz_pass = data.get("require_quiz_pass")
 
         if data.get("school_access") is not None:
             try:

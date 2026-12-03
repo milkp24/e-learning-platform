@@ -46,7 +46,8 @@ class TestSchema10Modules(unittest.TestCase):
         
         # Verify 89 tables
         # 89 ตารางเดิม + user_permission_overrides (ข้อ 11) + course_school_access, course_user_overrides (Phase 2)
-        self.assertEqual(len(tables), 92, f"Expected 92 tables, found {len(tables)}: {sorted(tables)}")
+        # + content_check_answers (คำตอบคำถามแทรกในบทเรียน) + lesson_quiz_waivers (ปลดล็อกบทถัดไปรายคน)
+        self.assertEqual(len(tables), 94, f"Expected 94 tables, found {len(tables)}: {sorted(tables)}")
 
         # Strict prohibition: Parent and ParentStudent must NOT exist
         self.assertNotIn("parents", tables, "Prohibited table 'parents' found in metadata!")

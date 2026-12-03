@@ -335,6 +335,26 @@ def export_course_gradebook(classroom_id):
     )
 
 
+@classrooms_bp.route("/<classroom_id>/learners/<user_id>/quiz-waivers", methods=["POST"])
+@roles_required("instructor", "admin")
+def grant_quiz_waiver(classroom_id, user_id):
+    """ปลดล็อกบทถัดไปให้ผู้เรียนรายคน โดยไม่ต้องสอบแบบทดสอบท้ายบทผ่าน (body: lesson_id, reason)"""
+    user = get_current_user()
+    return _access_call(lambda: CourseProgressService.grant_quiz_waiver(
+        _managed_course(classroom_id, user), user, user_id, request.get_json(silent=True)
+    ))
+
+
+@classrooms_bp.route("/<classroom_id>/learners/<user_id>/quiz-waivers/<lesson_id>", methods=["DELETE"])
+@roles_required("instructor", "admin")
+def revoke_quiz_waiver(classroom_id, user_id, lesson_id):
+    """ยกเลิกการปลดล็อก: ผู้เรียนต้องสอบแบบทดสอบท้ายบทให้ผ่านตามปกติ"""
+    user = get_current_user()
+    return _access_call(lambda: CourseProgressService.revoke_quiz_waiver(
+        _managed_course(classroom_id, user), user, user_id, lesson_id
+    ))
+
+
 @classrooms_bp.route("/<classroom_id>/learners/<user_id>/progress", methods=["GET"])
 @roles_required("instructor", "admin")
 def learner_progress(classroom_id, user_id):

@@ -3,6 +3,7 @@ import ImageBlockModal from "./ImageBlockModal";
 import FileBlockModal from "./FileBlockModal";
 import VideoBlockModal from "./VideoBlockModal";
 import YouTubeBlockModal from "./YouTubeBlockModal";
+import CheckBlockModal from "./CheckBlockModal";
 
 /**
  * ContentBlockModalManager Component
@@ -12,6 +13,7 @@ import YouTubeBlockModal from "./YouTubeBlockModal";
  * - "file" | "pdf"   -> FileBlockModal
  * - "video"          -> VideoBlockModal
  * - "youtube"        -> YouTubeBlockModal
+ * - "check"          -> CheckBlockModal (คำถามแทรก)
  */
 function ContentBlockModalManager({
   activeBlockModal,
@@ -67,6 +69,16 @@ function ContentBlockModalManager({
     case "youtube":
       return (
         <YouTubeBlockModal
+          isOpen={isOpen}
+          initialData={block}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      );
+
+    case "check":
+      return (
+        <CheckBlockModal
           isOpen={isOpen}
           initialData={block}
           onClose={onClose}

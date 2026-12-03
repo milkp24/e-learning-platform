@@ -72,6 +72,8 @@ function CourseFormModal({
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [status, setStatus] = useState("draft");
   const [visibility, setVisibility] = useState("public");
+  // ต้องสอบแบบทดสอบท้ายบทให้ผ่านก่อนเข้าบทถัดไป (คอร์สใหม่เปิดไว้)
+  const [requireQuizPass, setRequireQuizPass] = useState(true);
   const [icon, setIcon] = useState("");
   const [categories, setCategories] = useState([]);
   const [categoryChoice, setCategoryChoice] = useState(""); // ชื่อหมวดที่เลือก, "" = ไม่ระบุ, NEW_CATEGORY = เพิ่มใหม่
@@ -96,6 +98,7 @@ function CourseFormModal({
     setThumbnailUrl(isEdit ? course?.thumbnail_url || course?.cover_image || "" : "");
     setStatus("draft");
     setVisibility(isEdit ? course?.visibility || "public" : "public");
+    setRequireQuizPass(isEdit ? Boolean(course?.require_quiz_pass) : true);
     setIcon(isEdit ? course?.icon || "" : "");
     setCategoryChoice(isEdit ? course?.category_name || "" : "");
     setNewCategory("");
@@ -202,6 +205,7 @@ function CourseFormModal({
       title: title.trim(),
       description: description.trim() || null,
       visibility,
+      require_quiz_pass: requireQuizPass,
     };
     // ไอคอนคอร์ส: แก้ไขส่งเฉพาะเมื่อเปลี่ยน
     if (!isEdit || (icon || null) !== (course?.icon || null)) payload.icon = icon || null;
@@ -456,6 +460,23 @@ function CourseFormModal({
               })}
             </div>
           </fieldset>
+
+          {/* ล็อกบทถัดไปจนกว่าจะสอบแบบทดสอบท้ายบทผ่าน */}
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5E9E7] bg-white p-3 hover:border-[#ABD1C6]">
+            <input
+              type="checkbox"
+              checked={requireQuizPass}
+              onChange={(e) => setRequireQuizPass(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#004643]"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-bold text-[#26332F]">ต้องสอบแบบทดสอบท้ายบทให้ผ่านก่อนเข้าบทถัดไป</span>
+              <span className="block text-[11px] leading-snug text-[#6B7773]">
+                ใช้เกณฑ์ผ่านที่ตั้งไว้ในแต่ละแบบทดสอบ บทที่ไม่มีแบบทดสอบไม่ได้รับผล ผู้เรียนที่ติดอยู่
+                ปลดล็อกให้รายคนได้ในหน้า "ความก้าวหน้า &amp; คะแนน"
+              </span>
+            </span>
+          </label>
 
           {/* สิทธิ์โรงเรียน / ระดับชั้น (Phase 2) */}
           <fieldset className="space-y-2">

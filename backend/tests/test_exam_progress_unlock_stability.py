@@ -91,7 +91,9 @@ class TestExamProgressUnlockStability(unittest.TestCase):
             instructor_id=cls.instructor.user_id,
             title=f"Stability Course {cls.test_run_id}",
             description="Testing Exam, Progress, and Unlock lifecycle",
-            status="active"
+            status="active",
+            # ชุดนี้ทดสอบการคำนวณคะแนน/ความก้าวหน้า ไม่ใช่ล็อกตามผลสอบ (ดู test_quiz_pass_gating.py)
+            require_quiz_pass=False,
         )
         db.session.add(cls.course)
         db.session.flush()

@@ -6,6 +6,7 @@ import { notify } from "../../../../store/useToastStore";
 // useLessonProgress — ความคืบหน้าของผู้เรียนในบทเรียนที่เปิดอยู่ (ข้อ 24, 25)
 // - progress มาจาก GET /lessons/:id (null = ไม่ใช่ผู้เรียนที่ถูกติดตาม เช่น เจ้าของคอร์ส)
 // - เปิดบทครั้งแรก: บันทึกเป็น "กำลังเรียน"
+// - คำถามแทรก: ต้องตอบครบทุกข้อ (ไม่ต้องตอบถูก) ปุ่มเรียนจบจึงกดได้
 // - วิดีโอ: แสดงเปอร์เซ็นต์ทันทีบนหน้าจอ แต่ส่งไปบันทึกเป็นช่วง ๆ (ทุก 5% / ทุก 15 วินาที
 //   / ตอนข้ามเกณฑ์ 90%) เพื่อไม่ยิง API ทุกเสี้ยววินาที
 // ======================================================
@@ -37,13 +38,26 @@ export default function useLessonProgress(lessonId, initialProgress) {
     percent: Math.max(v.percent || 0, localPercent[v.content_id] || 0),
   }));
   const videosDone = videos.filter((v) => v.percent >= required).length;
+  const checks = progress?.checks || [];
+  const checksDone = checks.filter((c) => c.answered).length;
   const isCompleted = progress?.status === "completed";
-  const canComplete = Boolean(progress) && !isCompleted && videosDone === videos.length;
+  const canComplete =
+    Boolean(progress) && !isCompleted && videosDone === videos.length && checksDone === checks.length;
 
   const percentOf = useCallback(
     (contentId) => videos.find((v) => v.content_id === String(contentId))?.percent,
     [videos]
   );
+
+  const checkOf = useCallback(
+    (contentId) => checks.find((c) => c.content_id === String(contentId)) || null,
+    [checks]
+  );
+
+  // รับความคืบหน้าใหม่จาก API อื่น (เช่น ตอบคำถามแทรก)
+  const applyProgress = useCallback((next) => {
+    if (next) setProgress(next);
+  }, []);
 
   const reportVideo = useCallback(
     (contentId, position, duration) => {
@@ -95,7 +109,11 @@ export default function useLessonProgress(lessonId, initialProgress) {
     requiredPercent: required,
     videos,
     videosDone,
+    checks,
+    checksDone,
     percentOf,
+    checkOf,
+    applyProgress,
     reportVideo,
     completeLesson,
   };

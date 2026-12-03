@@ -10,7 +10,9 @@ import {
   LuCopy,
   LuTrash2,
   LuGripVertical,
+  LuCircleHelp,
 } from "react-icons/lu";
+import { parseCheck, CHECK_TYPE_LABELS } from "../../../../features/lessons/utils/inlineCheck";
 
 /**
  * ContentBlockCard Component
@@ -78,6 +80,13 @@ function ContentBlockCard({
           icon: LuFile,
           badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
           iconBg: "bg-amber-100 text-amber-700",
+        };
+      case "check":
+        return {
+          title: "คำถามแทรก",
+          icon: LuCircleHelp,
+          badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200",
+          iconBg: "bg-indigo-100 text-indigo-700",
         };
       case "code":
         return {
@@ -192,6 +201,26 @@ function ContentBlockCard({
             {content_data}
           </pre>
         );
+
+      case "check": {
+        const q = parseCheck(content_data);
+        if (!q) return <p className="text-xs text-rose-600">ข้อมูลคำถามไม่สมบูรณ์ กรุณาแก้ไข</p>;
+        const correct =
+          q.question_type === "short_answer"
+            ? (q.accepted_answers || []).join(" / ")
+            : q.options.find((o) => o.is_correct)?.text;
+        return (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#26332F] line-clamp-2">{q.question_text}</p>
+            <p className="text-[11px] text-[#6B7773] truncate">
+              {CHECK_TYPE_LABELS[q.question_type]}
+              {q.question_type === "multiple_choice" ? ` • ${q.options.length} ตัวเลือก` : ""}
+              {correct ? ` • เฉลย: ${correct}` : ""}
+              {q.explanation ? "" : " • ยังไม่มีคำอธิบายเฉลย"}
+            </p>
+          </div>
+        );
+      }
 
       default:
         return (

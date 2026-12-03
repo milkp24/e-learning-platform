@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { LuX, LuCircleCheck, LuCircleDashed, LuCircle } from "react-icons/lu";
+import { useCallback, useEffect, useState } from "react";
+import { LuX, LuCircleCheck, LuCircleDashed, LuCircle, LuLock, LuLockOpen } from "react-icons/lu";
 import classroomService from "../../../../services/classroomService";
+import { notify } from "../../../../store/useToastStore";
 
 const STATUS = {
   completed: { label: "เรียนจบแล้ว", cls: "bg-emerald-50 text-emerald-800 border-emerald-200", Icon: LuCircleCheck },
@@ -13,16 +14,18 @@ const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("th-TH", { dateStyl
 /**
  * LearnerProgressModal — ความก้าวหน้ารายคน (Phase 2 ข้อ 18, UAT-039)
  * สถานะรายบท + ประวัติการทำแบบทดสอบและแบบฝึกหัดทุกครั้ง
+ * คอร์สที่บังคับสอบผ่าน: ผู้สอนกด "ปลดล็อกบทถัดไป" ให้ผู้เรียนที่ติดแบบทดสอบท้ายบทได้ (ยกเลิกได้)
  */
 function LearnerProgressModal({ classroomId, learner, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [waiverTarget, setWaiverTarget] = useState(null); // บทที่กำลังกรอกเหตุผลปลดล็อก
+  const [waiverReason, setWaiverReason] = useState("");
+  const [busyLesson, setBusyLesson] = useState(null);
 
-  useEffect(() => {
-    if (!learner) return undefined;
+  const load = useCallback(() => {
+    if (!learner) return () => {};
     let cancelled = false;
-    setData(null);
-    setError("");
     classroomService
       .getLearnerProgress(classroomId, learner.user_id)
       .then((d) => !cancelled && setData(d))
@@ -31,6 +34,41 @@ function LearnerProgressModal({ classroomId, learner, onClose }) {
       cancelled = true;
     };
   }, [classroomId, learner]);
+
+  useEffect(() => {
+    setData(null);
+    setError("");
+    setWaiverTarget(null);
+    return load();
+  }, [load]);
+
+  const grantWaiver = async (lessonId) => {
+    setBusyLesson(lessonId);
+    try {
+      const res = await classroomService.grantQuizWaiver(classroomId, learner.user_id, lessonId, waiverReason.trim());
+      notify.success(res.message || "ปลดล็อกแล้ว");
+      setWaiverTarget(null);
+      setWaiverReason("");
+      load();
+    } catch (err) {
+      notify.error(err.response?.data?.message || "ปลดล็อกไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      setBusyLesson(null);
+    }
+  };
+
+  const revokeWaiver = async (lessonId) => {
+    setBusyLesson(lessonId);
+    try {
+      const res = await classroomService.revokeQuizWaiver(classroomId, learner.user_id, lessonId);
+      notify.success(res.message || "ยกเลิกการปลดล็อกแล้ว");
+      load();
+    } catch (err) {
+      notify.error(err.response?.data?.message || "ยกเลิกไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      setBusyLesson(null);
+    }
+  };
 
   if (!learner) return null;
 
@@ -65,16 +103,93 @@ function LearnerProgressModal({ classroomId, learner, onClose }) {
               <ul className="space-y-1.5">
                 {data.lessons.map((l) => {
                   const st = STATUS[l.status] || STATUS.not_started;
+                  const gate = l.quiz_gate;
+                  // ติดแบบทดสอบท้ายบทนี้: เรียนจบบทแล้ว คอร์สบังคับสอบผ่าน แต่ยังไม่ผ่าน
+                  const blockedByQuiz = gate?.required && !gate.all_passed && !gate.waived && l.status === "completed";
+                  const busy = busyLesson === l.lesson_id;
                   return (
-                    <li key={l.lesson_id} className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E9E7] px-3 py-2 text-sm">
-                      <span className="min-w-0 truncate text-[#26332F]">
-                        {l.sequence_no ? `บทที่ ${l.sequence_no}: ` : ""}
-                        {l.title}
-                      </span>
-                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${st.cls}`}>
-                        <st.Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        {st.label}
-                      </span>
+                    <li key={l.lesson_id} className="rounded-xl border border-[#E5E9E7] px-3 py-2 text-sm space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-[#26332F]">
+                          {l.sequence_no ? `บทที่ ${l.sequence_no}: ` : ""}
+                          {l.title}
+                          {l.is_locked && (
+                            <LuLock className="ml-1.5 inline h-3.5 w-3.5 text-gray-400" aria-label="ยังล็อกอยู่" />
+                          )}
+                        </span>
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${st.cls}`}>
+                          <st.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          {st.label}
+                        </span>
+                      </div>
+
+                      {gate?.required && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className={gate.all_passed ? "text-emerald-700" : gate.waived ? "text-indigo-700" : "text-amber-700"}>
+                            แบบทดสอบท้ายบท: {gate.quizzes.map((q) => `${q.title} ${q.passed ? "✓ ผ่าน" : "ยังไม่ผ่าน"}`).join(", ")}
+                            {gate.waived && !gate.all_passed && (
+                              <>
+                                {" "}· ปลดล็อกโดย {gate.waiver?.granted_by || "ผู้สอน"}
+                                {gate.waiver?.reason ? ` (${gate.waiver.reason})` : ""}
+                              </>
+                            )}
+                          </span>
+                          {blockedByQuiz && waiverTarget !== l.lesson_id && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWaiverTarget(l.lesson_id);
+                                setWaiverReason("");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#ABD1C6] px-2.5 py-1 font-bold text-[#004643] hover:bg-[#ABD1C6]/20 cursor-pointer"
+                            >
+                              <LuLockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                              ปลดล็อกบทถัดไปให้
+                            </button>
+                          )}
+                          {gate.waived && !gate.all_passed && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => revokeWaiver(l.lesson_id)}
+                              className="font-semibold text-rose-600 hover:underline disabled:opacity-50 cursor-pointer"
+                            >
+                              ยกเลิกการปลดล็อก
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {waiverTarget === l.lesson_id && (
+                        <div className="flex flex-col gap-2 rounded-lg bg-[#FAFAFA] p-2 sm:flex-row sm:items-center">
+                          <input
+                            type="text"
+                            value={waiverReason}
+                            maxLength={500}
+                            onChange={(e) => setWaiverReason(e.target.value)}
+                            placeholder="เหตุผล (ไม่บังคับ) เช่น สอบครบจำนวนครั้งแล้ว ขาดอีกไม่กี่คะแนน"
+                            aria-label="เหตุผลที่ปลดล็อก"
+                            className="flex-1 rounded-lg border border-[#E5E9E7] bg-white px-2.5 py-1.5 text-xs focus:border-[#004643] focus:outline-none"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => grantWaiver(l.lesson_id)}
+                              className="rounded-lg bg-[#004643] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#003835] disabled:opacity-50 cursor-pointer"
+                            >
+                              ยืนยันปลดล็อก
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setWaiverTarget(null)}
+                              className="rounded-lg border border-[#E5E9E7] px-3 py-1.5 text-xs font-semibold text-[#6B7773] hover:bg-white cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

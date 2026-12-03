@@ -33,7 +33,7 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false, canManage
   if (quizzes.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-[#E5E9E7] bg-white p-4 sm:p-5 shadow-2xs space-y-3">
+    <section id="lesson-quiz" className="rounded-2xl border border-[#E5E9E7] bg-white p-4 sm:p-5 shadow-2xs space-y-3 scroll-mt-4">
       <div className="flex items-center gap-2">
         <LuClipboardCheck className="h-5 w-5 text-[#004643]" aria-hidden="true" />
         <h3 className="text-sm sm:text-base font-bold text-[#26332F]">แบบทดสอบท้ายบท</h3>

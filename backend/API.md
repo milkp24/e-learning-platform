@@ -375,6 +375,19 @@ Authorization: Bearer <access_token>
 * `GET /api/v1/contents/<content_id>`: ดึงรายละเอียดเนื้อหา
 * `PUT /api/v1/contents/<content_id>`: แก้ไขเนื้อหาพร้อม Type-Specific Sanitizer
 * `DELETE /api/v1/contents/<content_id>`: ลบเนื้อหา
+* `POST /api/v1/contents/<content_id>/check-answer`: ตอบคำถามแทรก (Content ชนิด `check`)
+  - Body: `{"option_id": "..."}` (ปรนัย / ถูก-ผิด) หรือ `{"text_answer": "..."}` (เติมคำ)
+  - ตอบกลับ `result` (`is_correct`, `feedback`, `explanation`, `correct_option_id` / `accepted_answers`), `saved` และ `progress` ของบท
+  - ผู้เรียนบันทึกคำตอบ (ตอบซ้ำได้) ผู้สอนเจ้าของคอร์ส / Admin ตรวจให้ดูอย่างเดียว ไม่บันทึก
+  - เนื้อหาชนิด `check` เก็บคำถามเป็น JSON ใน `content_data` (ดู `app/utils/inline_check.py`) ผู้เรียนได้รับเฉพาะโจทย์และตัวเลือก ไม่มีเฉลย
+  - `POST /api/v1/lessons/<lesson_id>/complete` ต้องตอบคำถามแทรกในบทครบทุกข้อก่อน (ไม่ต้องตอบถูก)
+
+### 6.4 ล็อกบทถัดไปตามผลแบบทดสอบท้ายบท
+* คอร์สที่ `require_quiz_pass = true` (ตั้งใน `POST/PUT /api/v1/classrooms`): บทถัดไปเปิดเมื่อบทก่อนหน้ากด "เรียนจบแล้ว" และสอบแบบทดสอบท้ายบท (Quiz ที่ผูก `lesson_id` และมีคำถาม) ผ่านเกณฑ์ หรือผู้สอนปลดล็อกให้
+  - รายการบทเรียนส่ง `lock_reason` = `PREVIOUS_QUIZ_NOT_PASSED` พร้อม `lock_detail` (บทและแบบทดสอบที่ยังไม่ผ่าน)
+  - `progress.quiz_gate` ของบท: `required`, `satisfied`, `waived`, `quizzes[]`
+* `POST /api/v1/classrooms/<classroom_id>/learners/<user_id>/quiz-waivers`: ผู้สอนปลดล็อกบทถัดไปให้ผู้เรียนรายคน (body: `lesson_id`, `reason`) บันทึก Audit Log
+* `DELETE /api/v1/classrooms/<classroom_id>/learners/<user_id>/quiz-waivers/<lesson_id>`: ยกเลิกการปลดล็อก
 
 ---
 

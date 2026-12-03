@@ -76,6 +76,8 @@ from app.models.progress import (
     LessonProgress,
     EpisodeProgress,
     ContentProgress,
+    ContentCheckAnswer,
+    LessonQuizWaiver,
     LearningActivity,
     Skill,
     UserSkill,

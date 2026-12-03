@@ -20,7 +20,7 @@ function ContentListSection({
           เนื้อหาในบทเรียน ({contents.length})
         </h2>
         <span className="text-xs text-gray-500">
-          รองรับ: Text, Video URL, PDF URL, Image URL, Source Code
+          รองรับ: Text, Video URL, PDF URL, Image URL, Source Code, คำถามแทรก
         </span>
       </div>
 
@@ -63,13 +63,18 @@ function ContentListSection({
                 {/* ปุ่มจัดการเนื้อหา (เฉพาะ Instructor หรือ Admin) */}
                 {isOwnerOrAdmin && (
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => onOpenEditContent(item)}
-                      type="button"
-                      className="text-xs font-semibold text-[#004643] hover:underline cursor-pointer"
-                    >
-                      แก้ไข
-                    </button>
+                    {item.content_type === "check" ? (
+                      // คำถามแทรกแก้ไขด้วยฟอร์มเฉพาะในหน้าจัดการเนื้อหาคอร์ส
+                      <span className="text-xs text-gray-500">แก้ไขในหน้าจัดการเนื้อหา</span>
+                    ) : (
+                      <button
+                        onClick={() => onOpenEditContent(item)}
+                        type="button"
+                        className="text-xs font-semibold text-[#004643] hover:underline cursor-pointer"
+                      >
+                        แก้ไข
+                      </button>
+                    )}
                     <span className="text-gray-300">•</span>
                     <button
                       onClick={() => onDeleteContent(item.content_id)}
@@ -98,6 +103,8 @@ function ContentListSection({
                     ? (position, duration) => lessonProgress.reportVideo(item.content_id, position, duration)
                     : undefined
                 }
+                checkStatus={lessonProgress ? lessonProgress.checkOf(item.content_id) : null}
+                onCheckAnswered={lessonProgress ? lessonProgress.applyProgress : undefined}
               />
             </div>
           ))}

@@ -4,7 +4,9 @@ from sqlalchemy import func, or_
 from app.extensions import db
 from app.models.user import User
 from app.models.classroom import Classroom, Lesson, Episode, Content, Journal
-from app.models.progress import LessonProgress, ContentProgress
+from app.models.progress import LessonProgress, ContentProgress, ContentCheckAnswer, LessonQuizWaiver
+from app.models.quiz import Quiz, QuizQuestion, QuizAttempt, QuizResult
+from app.utils.inline_check import CHECK_CONTENT_TYPE, evaluate_check_answer
 from app.services.classroom_service import ClassroomService
 from app.utils.validators import (
     validate_title,
@@ -21,6 +23,8 @@ VIDEO_CONTENT_TYPES = ("video", "youtube")
 PROGRESS_NOT_STARTED = "not_started"
 PROGRESS_IN_PROGRESS = "in_progress"
 PROGRESS_COMPLETED = "completed"
+# บทเรียนสถานะฉบับร่าง: ผู้เรียนไม่เห็น และไม่นับในลำดับการปลดล็อก
+LESSON_STATUS_DRAFT = "draft"
 
 
 class LessonServiceError(Exception):
@@ -91,6 +95,18 @@ class LessonService:
             return True
         return False
 
+    @staticmethod
+    def get_learner_lessons(classroom_id) -> list:
+        """บทเรียนที่ผู้เรียนเห็น (ไม่รวมฉบับร่าง) เรียงตามลำดับที่ใช้ปลดล็อก"""
+        return (
+            Lesson.query.filter(
+                Lesson.classroom_id == classroom_id,
+                Lesson.status != LESSON_STATUS_DRAFT,
+            )
+            .order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc())
+            .all()
+        )
+
     @classmethod
     def is_lesson_unlocked_for_user(cls, lesson: Lesson | None, user: User | None) -> tuple[bool, str | None]:
         """
@@ -119,11 +135,11 @@ class LessonService:
             return True, None
 
         # ดึงลำดับบทเรียนทั้งหมดในคอร์ส (Ordered by sequence_no ASC, lesson_id ASC)
-        course_lessons = (
-            Lesson.query.filter_by(classroom_id=classroom.classroom_id)
-            .order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc())
-            .all()
-        )
+        # บทฉบับร่างยังไม่พร้อมให้ผู้เรียนเข้า
+        if lesson.status == LESSON_STATUS_DRAFT:
+            return False, "LESSON_NOT_PUBLISHED"
+
+        course_lessons = cls.get_learner_lessons(classroom.classroom_id)
 
         # หา Index ของบทเรียนปัจจุบัน
         current_idx = None
@@ -140,21 +156,106 @@ class LessonService:
             return False, "AUTHENTICATION_REQUIRED"
 
         # 2. ตรวจสอบเงื่อนไขบทเรียนก่อนหน้า (index 0 ถึง current_idx - 1)
-        prev_lesson_ids = [l.lesson_id for l in course_lessons[:current_idx]]
-        completed_count = (
-            db.session.query(func.count(LessonProgress.id))
-            .filter(
-                LessonProgress.user_id == user.user_id,
-                LessonProgress.lesson_id.in_(prev_lesson_ids),
-                LessonProgress.status == "completed",
-            )
-            .scalar()
-            or 0
-        )
+        locks = cls.compute_learner_locks(classroom, user, course_lessons[: current_idx + 1])
+        state = locks[lesson.lesson_id]
+        return state["unlocked"], state["reason"]
 
-        if completed_count == len(prev_lesson_ids):
-            return True, None
-        return False, "PREVIOUS_LESSON_INCOMPLETE"
+    @staticmethod
+    def get_quiz_gates(classroom: Classroom, user: User, lesson_ids: list) -> dict:
+        """แบบทดสอบท้ายบทที่ต้องสอบผ่านก่อนเข้าบทถัดไป แยกตามบท
+        คืน {lesson_id: {"required", "satisfied", "waived", "quizzes": [{quiz_id, title, passed}]}}
+        เฉพาะบทที่มีแบบทดสอบ (และแบบทดสอบมีคำถามอย่างน้อย 1 ข้อ)
+        - required = คอร์สเปิด require_quiz_pass
+        - satisfied = ไม่บังคับ, สอบผ่านครบทุกชุดของบทนั้น, หรือผู้สอนปลดล็อกให้ (waived)
+        """
+        if not lesson_ids:
+            return {}
+        quiz_ids_with_questions = db.session.query(QuizQuestion.quiz_id).distinct()
+        quizzes = (
+            Quiz.query.filter(Quiz.lesson_id.in_(lesson_ids), Quiz.quiz_id.in_(quiz_ids_with_questions))
+            .order_by(Quiz.created_at.asc())
+            .all()
+        )
+        if not quizzes:
+            return {}
+        passed = set()
+        waived = set()
+        if user:
+            passed = {
+                row[0]
+                for row in db.session.query(QuizAttempt.quiz_id)
+                .join(QuizResult, QuizResult.attempt_id == QuizAttempt.attempt_id)
+                .filter(
+                    QuizAttempt.user_id == user.user_id,
+                    QuizAttempt.quiz_id.in_([q.quiz_id for q in quizzes]),
+                    QuizResult.is_passed.is_(True),
+                )
+                .distinct()
+            }
+            waived = {
+                row[0]
+                for row in db.session.query(LessonQuizWaiver.lesson_id).filter(
+                    LessonQuizWaiver.user_id == user.user_id,
+                    LessonQuizWaiver.lesson_id.in_(lesson_ids),
+                )
+            }
+        required = bool(classroom.require_quiz_pass) if classroom else False
+        gates = {}
+        for q in quizzes:
+            g = gates.setdefault(q.lesson_id, {
+                "required": required,
+                "waived": q.lesson_id in waived,
+                "quizzes": [],
+            })
+            g["quizzes"].append({"quiz_id": str(q.quiz_id), "title": q.title, "passed": q.quiz_id in passed})
+        for g in gates.values():
+            g["all_passed"] = all(q["passed"] for q in g["quizzes"])
+            g["satisfied"] = (not g["required"]) or g["all_passed"] or g["waived"]
+        return gates
+
+    @classmethod
+    def compute_learner_locks(cls, classroom: Classroom, user: User, lessons: list) -> dict:
+        """สถานะล็อกของบทเรียนตามลำดับสำหรับผู้เรียน 1 คน
+        บทแรกเปิดเสมอ บทถัดไปเปิดเมื่อบทก่อนหน้าทุกบท (1) กด "เรียนจบแล้ว" และ
+        (2) สอบแบบทดสอบท้ายบทผ่าน (ถ้าคอร์สบังคับ) หรือผู้สอนปลดล็อกให้
+        คืน {lesson_id: {"unlocked", "reason", "detail"}}
+        detail (เมื่อติดเพราะแบบทดสอบ) = {"lesson_id", "lesson_title", "quizzes": [...ที่ยังไม่ผ่าน]}
+        """
+        lesson_ids = [l.lesson_id for l in lessons]
+        completed = set()
+        if lesson_ids:
+            completed = {
+                row[0]
+                for row in db.session.query(LessonProgress.lesson_id).filter(
+                    LessonProgress.user_id == user.user_id,
+                    LessonProgress.lesson_id.in_(lesson_ids),
+                    LessonProgress.status == "completed",
+                )
+            }
+        gates = cls.get_quiz_gates(classroom, user, lesson_ids)
+
+        result = {}
+        is_open, reason, detail = True, None, None
+        for l in lessons:
+            result[l.lesson_id] = {
+                "unlocked": is_open,
+                "reason": None if is_open else reason,
+                "detail": None if is_open else detail,
+            }
+            if not is_open:
+                continue
+            if l.lesson_id not in completed:
+                is_open, reason, detail = False, "PREVIOUS_LESSON_INCOMPLETE", None
+                continue
+            gate = gates.get(l.lesson_id)
+            if gate and not gate["satisfied"]:
+                is_open, reason = False, "PREVIOUS_QUIZ_NOT_PASSED"
+                detail = {
+                    "lesson_id": str(l.lesson_id),
+                    "lesson_title": l.title,
+                    "quizzes": [q for q in gate["quizzes"] if not q["passed"]],
+                }
+        return result
 
     # =========================================================================
     # 2. Chapter (Lesson) CRUD
@@ -180,7 +281,10 @@ class LessonService:
 
         is_member = cls.can_view_classroom_content(classroom, user)
         is_manager = cls.can_manage_classroom(classroom, user)
-        lessons = Lesson.query.filter_by(classroom_id=c_uuid).order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc()).all()
+        if is_manager:
+            lessons = Lesson.query.filter_by(classroom_id=c_uuid).order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc()).all()
+        else:
+            lessons = cls.get_learner_lessons(c_uuid)
 
         completed_lesson_ids = set()
         progress_by_lesson = {}
@@ -202,9 +306,13 @@ class LessonService:
                 .all()
             )
 
+        locks = {}
+        if is_member and not is_manager:
+            locks = cls.compute_learner_locks(classroom, user, lessons)
+
         formatted_lessons = []
-        all_prev_completed = True
         for idx, l in enumerate(lessons):
+            lock_detail = None
             if is_manager:
                 is_unlocked = True
                 lock_reason = None
@@ -212,20 +320,14 @@ class LessonService:
                 is_unlocked = (idx == 0)
                 lock_reason = None if is_unlocked else "AUTHENTICATION_REQUIRED"
             else:
-                if idx == 0:
-                    is_unlocked = True
-                    lock_reason = None
-                else:
-                    is_unlocked = all_prev_completed
-                    lock_reason = None if is_unlocked else "PREVIOUS_LESSON_INCOMPLETE"
-
-            if l.lesson_id not in completed_lesson_ids:
-                all_prev_completed = False
+                state = locks[l.lesson_id]
+                is_unlocked, lock_reason, lock_detail = state["unlocked"], state["reason"], state["detail"]
 
             l_dict = l.to_dict(include_contents=is_member and is_unlocked, include_episodes=True)
             l_dict["is_unlocked"] = is_unlocked
             l_dict["is_locked"] = not is_unlocked
             l_dict["lock_reason"] = lock_reason
+            l_dict["lock_detail"] = lock_detail
             l_dict["progress_status"] = (
                 None if is_manager or not user else cls._status_label(progress_by_lesson.get(l.lesson_id))
             )
@@ -317,6 +419,8 @@ class LessonService:
         if not lesson:
             raise LessonServiceError("Lesson not found.", 404, "Not Found")
         cls.ensure_course_visible(cls.get_classroom_from_lesson(lesson), user)
+        if lesson.status == LESSON_STATUS_DRAFT and not cls.can_manage_classroom(lesson.classroom, user):
+            raise LessonServiceError("Lesson not found.", 404, "Not Found")
 
         is_member = cls.can_view_classroom_content(lesson.classroom, user)
         is_unlocked, lock_reason = cls.is_lesson_unlocked_for_user(lesson, user)
@@ -384,6 +488,19 @@ class LessonService:
             .all()
         )
 
+    @staticmethod
+    def get_lesson_checks(lesson: Lesson) -> list:
+        """คำถามแทรกทุกข้อในบท (ทั้งที่อยู่ในบทตรง และอยู่ในตอนย่อยของบท) เรียงตามลำดับ"""
+        episode_ids = [e.episode_id for e in lesson.episodes]
+        conditions = [Content.lesson_id == lesson.lesson_id]
+        if episode_ids:
+            conditions.append(Content.episode_id.in_(episode_ids))
+        return (
+            Content.query.filter(or_(*conditions), Content.content_type == CHECK_CONTENT_TYPE)
+            .order_by(Content.sequence_no.asc())
+            .all()
+        )
+
     @classmethod
     def build_lesson_progress(cls, lesson: Lesson, user: User | None) -> dict | None:
         """สรุปความคืบหน้าของผู้เรียนในบทนี้ (None ถ้าไม่ใช่ผู้เรียนที่ถูกติดตาม)"""
@@ -412,14 +529,42 @@ class LessonService:
                 "position_seconds": prog.position_seconds if prog else 0,
             })
         remaining = [v for v in video_items if v["percent"] < VIDEO_COMPLETE_PERCENT]
+
+        # คำถามแทรก: ต้องตอบครบทุกข้อ (ไม่ต้องตอบถูก) จึงจะกดเรียนจบได้
+        checks = cls.get_lesson_checks(lesson)
+        answers = {}
+        if checks:
+            answers = {
+                a.content_id: a
+                for a in ContentCheckAnswer.query.filter(
+                    ContentCheckAnswer.user_id == user.user_id,
+                    ContentCheckAnswer.content_id.in_([c.content_id for c in checks]),
+                ).all()
+            }
+        check_items = []
+        for c in checks:
+            ans = answers.get(c.content_id)
+            check_items.append({
+                "content_id": str(c.content_id),
+                "answered": ans is not None,
+                "is_correct": bool(ans.is_correct) if ans else None,
+                "attempts": ans.attempts if ans else 0,
+            })
+        checks_remaining = sum(1 for c in check_items if not c["answered"])
+
         status = cls._status_label(row.status if row else None)
+        gate = cls.get_quiz_gates(classroom, user, [lesson.lesson_id]).get(lesson.lesson_id)
         return {
             "status": status,
+            # แบบทดสอบท้ายบท: None = บทนี้ไม่มีแบบทดสอบ, satisfied = เข้าบทถัดไปได้ (ถ้าเรียนจบบทแล้ว)
+            "quiz_gate": gate,
             "completed_at": row.completed_at.isoformat() if row and row.completed_at else None,
             "required_percent": VIDEO_COMPLETE_PERCENT,
             "videos": video_items,
             "videos_remaining": len(remaining),
-            "can_complete": status != PROGRESS_COMPLETED and not remaining,
+            "checks": check_items,
+            "checks_remaining": checks_remaining,
+            "can_complete": status != PROGRESS_COMPLETED and not remaining and not checks_remaining,
         }
 
     @classmethod
@@ -460,10 +605,18 @@ class LessonService:
 
     @classmethod
     def complete_lesson(cls, lesson_id_raw: str, user: User | None) -> dict:
-        """ปุ่ม "เรียนจบแล้ว" (ข้อ 24): ต้องดูวิดีโอทุกคลิปในบทถึง VIDEO_COMPLETE_PERCENT ก่อน"""
+        """ปุ่ม "เรียนจบแล้ว" (ข้อ 24): ต้องดูวิดีโอทุกคลิปในบทถึง VIDEO_COMPLETE_PERCENT
+        และตอบคำถามแทรกครบทุกข้อ (ไม่ต้องตอบถูก) ก่อน"""
         lesson = cls._get_tracked_lesson(lesson_id_raw, user)
         progress = cls.build_lesson_progress(lesson, user)
         if progress["status"] != PROGRESS_COMPLETED:
+            if progress["checks_remaining"]:
+                raise LessonServiceError(
+                    f"กรุณาตอบคำถามระหว่างบทเรียนให้ครบก่อน (เหลืออีก {progress['checks_remaining']} ข้อ) "
+                    "แล้วจึงกดเรียนจบ",
+                    400,
+                    "Validation Error",
+                )
             if progress["videos_remaining"]:
                 raise LessonServiceError(
                     f"กรุณาดูวิดีโอให้ถึง {VIDEO_COMPLETE_PERCENT}% ก่อน "
@@ -477,11 +630,7 @@ class LessonService:
             db.session.commit()
 
         classroom = cls.get_classroom_from_lesson(lesson)
-        ordered = (
-            Lesson.query.filter_by(classroom_id=classroom.classroom_id)
-            .order_by(Lesson.sequence_no.asc(), Lesson.lesson_id.asc())
-            .all()
-        )
+        ordered = cls.get_learner_lessons(classroom.classroom_id)
         ids = [l.lesson_id for l in ordered]
         idx = ids.index(lesson.lesson_id) if lesson.lesson_id in ids else -1
         next_lesson = ordered[idx + 1] if 0 <= idx < len(ordered) - 1 else None
@@ -489,6 +638,74 @@ class LessonService:
             "message": "บันทึกว่าเรียนจบบทนี้แล้ว",
             "progress": cls.build_lesson_progress(lesson, user),
             "next_lesson_id": str(next_lesson.lesson_id) if next_lesson else None,
+        }
+
+    @classmethod
+    def answer_check(cls, content_id_raw: str, user: User | None, data: dict | None) -> dict:
+        """ตอบคำถามแทรก: ตรวจทันทีพร้อมเฉลย ตอบซ้ำได้ไม่จำกัด
+        - ผู้เรียนที่ลงทะเบียน: บันทึกคำตอบ (นับเป็น "ตอบแล้ว" สำหรับปุ่มเรียนจบ)
+        - ผู้สอนเจ้าของคอร์ส / Admin (โหมดดูตัวอย่าง): ตรวจให้ดูผลอย่างเดียว ไม่บันทึก
+        """
+        if not user:
+            raise LessonServiceError("กรุณาเข้าสู่ระบบก่อน", 401, "Unauthorized")
+        try:
+            cnt_uuid = uuid.UUID(content_id_raw)
+        except (ValueError, TypeError):
+            raise LessonServiceError("Invalid content ID format.", 400, "Bad Request")
+
+        content = db.session.get(Content, cnt_uuid)
+        if not content or content.content_type != CHECK_CONTENT_TYPE:
+            raise LessonServiceError("ไม่พบคำถามนี้", 404, "Not Found")
+
+        lesson = content.lesson or (content.episode.lesson if content.episode else None)
+        classroom = cls.get_classroom_from_lesson(lesson)
+        cls.ensure_course_visible(classroom, user)
+        if not cls.can_view_classroom_content(classroom, user):
+            raise LessonServiceError("กรุณาลงทะเบียนเรียนคอร์สนี้ก่อน", 403, "Forbidden")
+        unlocked, _ = cls.is_lesson_unlocked_for_user(lesson, user)
+        if not unlocked:
+            raise LessonServiceError("บทนี้ยังล็อกอยู่ กรุณาเรียนบทก่อนหน้าให้จบก่อน", 403, "Forbidden")
+
+        result, err = evaluate_check_answer(content.content_data, data)
+        if err:
+            raise LessonServiceError(err, 400, "Validation Error")
+
+        tracked = cls.is_progress_tracked(classroom, user)
+        if tracked:
+            now = datetime.now(timezone.utc)
+            saved_answer = (
+                {"text_answer": result["answer_text"]}
+                if result["selected_option_id"] is None
+                else {"option_id": result["selected_option_id"]}
+            )
+            cls._ensure_started(lesson, user)
+            row = ContentCheckAnswer.query.filter_by(user_id=user.user_id, content_id=content.content_id).first()
+            if row:
+                row.attempts = (row.attempts or 0) + 1
+                row.is_correct = result["is_correct"]
+                row.last_answer = saved_answer
+                row.last_answered_at = now
+            else:
+                db.session.add(ContentCheckAnswer(
+                    user_id=user.user_id,
+                    content_id=content.content_id,
+                    attempts=1,
+                    first_is_correct=result["is_correct"],
+                    is_correct=result["is_correct"],
+                    last_answer=saved_answer,
+                    first_answered_at=now,
+                    last_answered_at=now,
+                ))
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                raise LessonServiceError("บันทึกคำตอบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500, "Internal Server Error")
+
+        return {
+            "result": result,
+            "saved": tracked,
+            "progress": cls.build_lesson_progress(lesson, user) if tracked else None,
         }
 
     @classmethod

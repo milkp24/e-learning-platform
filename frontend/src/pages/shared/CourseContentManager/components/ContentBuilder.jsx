@@ -9,6 +9,7 @@ import {
   LuSave,
   LuGlobe,
   LuLayers,
+  LuCircleHelp,
 } from "react-icons/lu";
 import ContentBlockCard from "./ContentBlockCard";
 
@@ -16,7 +17,7 @@ import ContentBlockCard from "./ContentBlockCard";
  * ContentBuilder Component
  * พื้นที่สร้างและจัดเรียงเนื้อหาของตอน (Episode Content Builder)
  * รองรับ:
- * - เพิ่มเนื้อหา 4 ประเภท: ข้อความ, รูปภาพ, ไฟล์, วิดีโอ YouTube
+ * - เพิ่มเนื้อหา: ข้อความ, รูปภาพ, ไฟล์, วิดีโอ MP4, วิดีโอ YouTube, คำถามแทรก
  * - จัดลำดับผ่านปุ่มเลื่อนและ HTML5 Drag & Drop
  * - แสดงสถานะ และการเชื่อมโยงบล็อกแบบสายธาร (Stream Flow)
  * - ปุ่ม ดูตัวอย่าง, บันทึกฉบับร่าง, เผยแพร่
@@ -158,7 +159,7 @@ function ContentBuilder({
         <p className="text-xs font-bold uppercase tracking-wider text-[#6B7773] mb-3">
           เพิ่มเนื้อหาใหม่ในตอนนี้
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {/* 1. + เพิ่มข้อความ */}
           <button
             type="button"
@@ -203,10 +204,20 @@ function ContentBuilder({
           <button
             type="button"
             onClick={() => onAddBlock("youtube")}
-            className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs font-bold text-rose-800 hover:bg-rose-100 hover:border-rose-300 transition cursor-pointer shadow-2xs col-span-2 sm:col-span-1"
+            className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs font-bold text-rose-800 hover:bg-rose-100 hover:border-rose-300 transition cursor-pointer shadow-2xs"
           >
             <LuVideo className="h-4 w-4 text-rose-700" />
             <span>+ เพิ่ม YouTube</span>
+          </button>
+
+          {/* 6. + คำถามแทรก */}
+          <button
+            type="button"
+            onClick={() => onAddBlock("check")}
+            className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs font-bold text-indigo-800 hover:bg-indigo-100 hover:border-indigo-300 transition cursor-pointer shadow-2xs"
+          >
+            <LuCircleHelp className="h-4 w-4 text-indigo-700" />
+            <span>+ คำถามแทรก</span>
           </button>
         </div>
       </div>
@@ -231,7 +242,7 @@ function ContentBuilder({
               ตอนนี้ยังไม่มีเนื้อหา
             </h4>
             <p className="text-xs text-[#6B7773] max-w-sm">
-              เริ่มต้นด้วยการคลิกปุ่มด้านบนเพื่อเพิ่มข้อความ รูปภาพ เอกสารแนบ วิดีโอ MP4 หรือ YouTube
+              เริ่มต้นด้วยการคลิกปุ่มด้านบนเพื่อเพิ่มข้อความ รูปภาพ เอกสารแนบ วิดีโอ MP4, YouTube หรือคำถามแทรก
             </p>
           </div>
         ) : (

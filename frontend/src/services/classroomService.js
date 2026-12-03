@@ -40,6 +40,22 @@ export const classroomService = {
     return response.data;
   },
 
+  // ผู้สอนปลดล็อกบทถัดไปให้ผู้เรียนรายคน โดยไม่ต้องสอบแบบทดสอบท้ายบทของ lessonId ให้ผ่าน
+  // (POST /api/v1/classrooms/:id/learners/:userId/quiz-waivers)
+  async grantQuizWaiver(classroomId, userId, lessonId, reason) {
+    const response = await api.post(`/classrooms/${classroomId}/learners/${userId}/quiz-waivers`, {
+      lesson_id: lessonId,
+      reason: reason || null,
+    });
+    return response.data;
+  },
+
+  // ยกเลิกการปลดล็อก (DELETE /api/v1/classrooms/:id/learners/:userId/quiz-waivers/:lessonId)
+  async revokeQuizWaiver(classroomId, userId, lessonId) {
+    const response = await api.delete(`/classrooms/${classroomId}/learners/${userId}/quiz-waivers/${lessonId}`);
+    return response.data;
+  },
+
   // ความก้าวหน้ารายคน (GET /api/v1/classrooms/:id/learners/:userId/progress)
   async getLearnerProgress(classroomId, userId) {
     const response = await api.get(`/classrooms/${classroomId}/learners/${userId}/progress`);
@@ -306,6 +322,13 @@ export const classroomService = {
   // ปุ่ม "เรียนจบแล้ว" (POST /api/v1/lessons/:id/complete)
   async completeLesson(lessonId) {
     const response = await api.post(`/lessons/${lessonId}/complete`);
+    return response.data;
+  },
+
+  // ตอบคำถามแทรกในบทเรียน (POST /api/v1/contents/:id/check-answer)
+  // payload = { option_id } หรือ { text_answer } ได้ผลตรวจ เฉลย และความคืบหน้าของบทกลับมา
+  async answerCheck(contentId, payload) {
+    const response = await api.post(`/contents/${contentId}/check-answer`, payload);
     return response.data;
   },
 

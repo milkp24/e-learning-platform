@@ -169,6 +169,15 @@ class Classroom(db.Model):
     )
     # ระดับชั้นที่เข้าได้เมื่อ school_access_mode = all (None = ทุกชั้นปี)
     all_grades = db.Column(db.JSON, nullable=True)
+    # ต้องสอบแบบทดสอบท้ายบทให้ผ่านเกณฑ์ก่อนจึงจะเข้าบทถัดไปได้
+    # (คอร์สใหม่เปิดไว้, คอร์สที่มีอยู่ก่อนฟีเจอร์นี้ migration ตั้งเป็นปิดเพื่อไม่ให้ผู้เรียนเดิมติดล็อก)
+    # ผู้สอนปลดล็อกให้รายคนได้ที่ LessonQuizWaiver
+    require_quiz_pass = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.false(),
+    )
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -241,6 +250,7 @@ class Classroom(db.Model):
             "review_note": self.review_note,
             "visibility": self.visibility or COURSE_VISIBILITY_PUBLIC,
             "school_access_mode": self.school_access_mode or "all",
+            "require_quiz_pass": bool(self.require_quiz_pass),
             "member_count": len(self.members),
             "lesson_count": len(self.lessons),
             "chapter_count": len(self.chapters) if self.chapters else len(self.lessons),
@@ -597,7 +607,7 @@ class Content(db.Model):
         nullable=True,
         index=True
     )
-    # ชนิดเนื้อหา: text, video, pdf, image, code, youtube
+    # ชนิดเนื้อหา: text, video, pdf, image, code, youtube, check (คำถามแทรก ดู utils/inline_check.py)
     # (ค่าที่อนุญาตกำหนดใน utils/validators.py: ALLOWED_CONTENT_TYPES)
     content_type = db.Column(
         db.String(30),
@@ -638,14 +648,38 @@ class Content(db.Model):
         back_populates="contents"
     )
 
+    def _hide_check_answers(self) -> bool:
+        """คำถามแทรก (content_type = "check"): ซ่อนเฉลยเมื่อผู้เรียกดูไม่ใช่ผู้จัดการคอร์ส
+        - ใน request: ผู้สอนเจ้าของคอร์ส / Admin เห็นเฉลยไว้แก้ไข นอกนั้น (ผู้เรียน, Guest) ไม่เห็น
+        - นอก request (เทสต์, สคริปต์ seed): ไม่ซ่อน
+        """
+        from flask import has_request_context
+        if not has_request_context():
+            return False
+        try:
+            from app.utils.decorators import get_current_user
+            user = get_current_user()
+        except Exception:  # route ที่ไม่ได้ตรวจ JWT ถือว่าเป็นผู้ใช้ทั่วไป
+            user = None
+        if not user:
+            return True
+        from app.services.lesson_service import LessonService
+        lesson = self.lesson or (self.episode.lesson if self.episode else None)
+        classroom = LessonService.get_classroom_from_lesson(lesson)
+        return not LessonService.can_manage_classroom(classroom, user)
+
     def to_dict(self) -> dict:
         """แปลงข้อมูลเนื้อหาเป็น Dictionary สำหรับส่งกลับทาง API"""
+        content_data = self.content_data
+        if self.content_type == "check" and self._hide_check_answers():
+            from app.utils.inline_check import learner_view
+            content_data = learner_view(self.content_data)
         return {
             "content_id": str(self.content_id),
             "episode_id": str(self.episode_id) if self.episode_id else None,
             "lesson_id": str(self.lesson_id) if self.lesson_id else None,
             "content_type": self.content_type,
-            "content_data": self.content_data,
+            "content_data": content_data,
             "caption": self.caption,
             "sequence_no": self.sequence_no,
             "created_at": self.created_at.isoformat() if self.created_at else None,

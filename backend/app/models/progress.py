@@ -232,6 +232,85 @@ class ContentProgress(db.Model):
         }
 
 
+
+class ContentCheckAnswer(db.Model):
+    """คำตอบคำถามแทรกในบทเรียน (Content ชนิด "check") ต่อผู้เรียน 1 คน 1 ข้อ
+    - ตอบซ้ำได้ไม่จำกัด อัปเดตแถวเดิม (attempts, is_correct, last_answer)
+    - first_is_correct: ตอบถูกตั้งแต่ครั้งแรกหรือไม่ ไว้ดูว่าข้อไหนผู้เรียนเข้าใจผิดเยอะ
+    - ปุ่ม "เรียนจบแล้ว" กดได้เมื่อตอบคำถามแทรกในบทครบทุกข้อ (ไม่ต้องตอบถูก)
+    """
+
+    __tablename__ = "content_check_answers"
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    content_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("contents.content_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    attempts = db.Column(db.Integer, nullable=False, default=1)
+    first_is_correct = db.Column(db.Boolean, nullable=False, default=False)
+    is_correct = db.Column(db.Boolean, nullable=False, default=False)
+    last_answer = db.Column(JSON, nullable=True)
+    first_answered_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc)
+    )
+    last_answered_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc)
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "content_id", name="uq_user_content_check"),
+    )
+
+class LessonQuizWaiver(db.Model):
+    """ผู้สอนปลดล็อกให้ผู้เรียนรายคน: ไม่ต้องสอบแบบทดสอบท้ายบทของ lesson_id ให้ผ่าน
+    ก็เข้าบทถัดไปได้ (ยังต้องกด "เรียนจบแล้ว" บทนั้นตามปกติ) ใช้กับคอร์สที่ require_quiz_pass
+    """
+
+    __tablename__ = "lesson_quiz_waivers"
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    lesson_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("lessons.lesson_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    granted_by = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("users.user_id", ondelete="SET NULL"),
+        nullable=True
+    )
+    reason = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc)
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "lesson_id", name="uq_user_lesson_quiz_waiver"),
+    )
+
+
 class LearningActivity(db.Model):
     """Activity event stream for analytics and streak calculation (Module 4.1)."""
 

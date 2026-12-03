@@ -208,11 +208,15 @@ function StandardLessonsSection({
               </button>
             ) : isEnrolled && lesson.is_locked && !isOwnerOrAdmin ? (
               <span
-                title="เรียนบทก่อนหน้าให้จบก่อน"
+                title={
+                  lesson.lock_reason === "PREVIOUS_QUIZ_NOT_PASSED" && lesson.lock_detail
+                    ? `สอบแบบทดสอบท้ายบท "${lesson.lock_detail.lesson_title}" ให้ผ่านก่อน`
+                    : "เรียนบทก่อนหน้าให้จบก่อน"
+                }
                 className="inline-flex items-center gap-1 rounded-xl bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-500"
               >
                 <LuLock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>ล็อกอยู่</span>
+                <span>{lesson.lock_reason === "PREVIOUS_QUIZ_NOT_PASSED" ? "รอสอบผ่าน" : "ล็อกอยู่"}</span>
               </span>
             ) : isEnrolled ? (
               <Link

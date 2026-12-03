@@ -11,15 +11,17 @@ import YouTubePlayer from "../YouTubePlayer";
 import VideoProgressBar from "../VideoProgressBar";
 import { resolveMediaUrl } from "../../../../utils/mediaUrl";
 import CodeBlock from "../CodeBlock";
+import InlineCheck from "../InlineCheck";
 
 // ======================================================
 // ContentRenderer Component (ตัวแสดงผลเนื้อหาบทเรียน)
 // รองรับ UAT-029, UAT-034 (Safe YouTube, Raw Code, PDF, Image, Rich Text)
 // วิดีโอ (ข้อ 25): ส่ง videoProgress = { percent, requiredPercent } เพื่อแสดงแถบความคืบหน้า
 //   และ onVideoProgress(ตำแหน่งวินาที, ความยาววินาที) เพื่อบันทึกการดู (เฉพาะผู้เรียน)
+// คำถามแทรก (check): checkStatus = { answered, is_correct } และ onCheckAnswered(progress ใหม่)
 // ======================================================
 
-function ContentRenderer({ content, videoProgress = null, onVideoProgress }) {
+function ContentRenderer({ content, videoProgress = null, onVideoProgress, checkStatus = null, onCheckAnswered }) {
   if (!content) return null;
 
   const { content_type, content_data, caption } = content;
@@ -247,6 +249,12 @@ function ContentRenderer({ content, videoProgress = null, onVideoProgress }) {
     // ----------------------------------------------------
     case "code":
       return <CodeBlock code={content_data} caption={caption} />;
+
+    // ----------------------------------------------------
+    // 6. CHECK (คำถามแทรกระหว่างบทเรียน)
+    // ----------------------------------------------------
+    case "check":
+      return <InlineCheck content={content} status={checkStatus} onAnswered={onCheckAnswered} />;
 
     default:
       return (

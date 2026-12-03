@@ -7,7 +7,7 @@ import html
 # =====================================================================
 
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
-ALLOWED_CONTENT_TYPES = {"text", "video", "pdf", "image", "code", "youtube"}
+ALLOWED_CONTENT_TYPES = {"text", "video", "pdf", "image", "code", "youtube", "check"}
 
 # Regex สำหรับสกัด Video ID 11 ตัวอักษรของ YouTube
 YOUTUBE_REGEX = re.compile(
@@ -142,10 +142,16 @@ def sanitize_content_by_type(content_type: str, content_data: str) -> tuple[bool
     - text: ทำความสะอาดผ่าน Safe HTML Sanitizer
     - pdf, video, image: ตรวจสอบความถูกต้องของลิงก์หรือข้อมูล
     """
+    c_type = (content_type or "").strip().lower()
+
+    if c_type == "check":
+        # คำถามแทรก: ต้องเป็นคำถามที่ครบถ้วน (มีโจทย์และข้อที่ถูก)
+        from app.utils.inline_check import normalize_check_content
+        return normalize_check_content(content_data)
+
     if content_data is None:
         return True, "", ""
 
-    c_type = content_type.strip().lower()
     raw_data = str(content_data).strip()
 
     if c_type == "code":

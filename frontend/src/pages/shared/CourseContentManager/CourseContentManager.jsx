@@ -491,7 +491,7 @@ function CourseContentManager() {
   const handleOpenEditBlock = (block, index) => {
     let type = block?.content_type;
     if (type === "pdf") type = "file";
-    if (!["text", "image", "file", "video", "youtube"].includes(type)) {
+    if (!["text", "image", "file", "video", "youtube", "check"].includes(type)) {
       type = "text";
     }
     setActiveBlockModal({
@@ -542,7 +542,7 @@ function CourseContentManager() {
   // คำอธิบายบล็อกสำหรับกล่องยืนยันการลบ (ข้อ 38): ประเภท + คำบรรยาย/ชื่อไฟล์
   const describeBlock = (block) => {
     if (!block) return "ไม่ทราบประเภท";
-    const typeLabels = { text: "ข้อความ", image: "รูปภาพ", video: "วิดีโอ", youtube: "YouTube", file: "ไฟล์" };
+    const typeLabels = { text: "ข้อความ", image: "รูปภาพ", video: "วิดีโอ", youtube: "YouTube", file: "ไฟล์", check: "คำถามแทรก" };
     const typeLabel = typeLabels[block.content_type] || block.content_type || "เนื้อหา";
     const name = block.caption || block.file_name;
     return name ? `${typeLabel}: ${name}` : typeLabel;
