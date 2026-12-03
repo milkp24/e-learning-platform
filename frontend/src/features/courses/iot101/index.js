@@ -7,3 +7,4 @@ export { default as SimulationWidget } from "./components/SimulationWidget";
 export { default as InteractiveActivity } from "./components/InteractiveActivity";
 export { default as UnlockModal } from "./components/UnlockModal";
 export { default as CourseProgressCard } from "./components/CourseProgressCard";
+export { default as IoTBlueprintPanel } from "./components/IoTBlueprintPanel";

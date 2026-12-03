@@ -87,4 +87,15 @@ def create_app(config_class=Config):
         if not success:
             raise SystemExit(1)
 
+    @app.cli.command("seed-iot101")
+    def seed_iot101_command():
+        """สร้าง/อัปเดตคอร์ส IoT 101 (Chapter 0–7, EP, Mission ท้ายบท, แบบทดสอบ) รันซ้ำได้"""
+        from app.services.iot101_seed_service import seed_iot101_course
+        summary = seed_iot101_course()
+        action = "สร้าง" if summary["created"] else "อัปเดต"
+        print(
+            f"{action}คอร์ส IoT 101 เรียบร้อย: {summary['chapters']} บท, {summary['episodes']} EP, "
+            f"{summary['missions']} Mission, {summary['questions']} คำถาม (course_id={summary['course_id']})"
+        )
+
     return app

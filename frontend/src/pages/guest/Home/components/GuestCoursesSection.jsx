@@ -3,12 +3,11 @@ import { Link } from "react-router-dom";
 import { LuSparkles, LuRefreshCw, LuArrowRight, LuBookOpen } from "react-icons/lu";
 import classroomService from "../../../../services/classroomService";
 import CourseCard from "../../../../features/courses/components/CourseCard";
-import { IOT_101_COURSE } from "../../../../data/iot101Data";
 
 /**
  * GuestCoursesSection Component
  * ส่วนแสดงคอร์สแนะนำสำหรับ Guest บนหน้าแรก (Guest Home)
- * - ดึงข้อมูลคอร์สจริงจาก API และคอร์สแกน IoT 101
+ * - ดึงข้อมูลคอร์สจริงจาก API (รวม IoT 101 ที่ย้ายเข้าระบบคอร์สแล้ว Phase 2 ข้อ 5)
  * - แสดงผลเป็นการ์ดคอร์ส พร้อมข้อมูลผู้สอน, ระดับ, จำนวนบทเรียน
  * - รองรับ Filter ตามหมวดหมู่
  * - มี Loading Skeletons และ Error State พร้อมปุ่ม Retry
@@ -26,30 +25,13 @@ function GuestCoursesSection() {
     try {
       const data = await classroomService.getClassrooms();
       const apiClassrooms = data.classrooms || [];
-
-      // คอร์สหลัก IoT 101 สำหรับ Guest (ปิดสถานะ enrolled เพื่อพรีวิว)
-      const guestIoT101 = {
-        ...IOT_101_COURSE,
-        is_enrolled: false,
-        progressPercent: null,
-      };
-
-      // กรองห้องเรียนจาก API เพื่อป้องกัน id ซ้ำกับ iot-101
-      const filteredApiCourses = apiClassrooms.filter(
-        (c) => c.classroom_id !== "iot-101"
-      );
-
-      setCourses([guestIoT101, ...filteredApiCourses]);
+      // IoT 101 ขึ้นก่อน (คอร์สหลักของแพลตฟอร์ม) ที่เหลือเรียงตามที่ API ส่งมา
+      const isIoT = (c) => /IoT 101/i.test(c.title || "");
+      setCourses([...apiClassrooms.filter(isIoT), ...apiClassrooms.filter((c) => !isIoT(c))]);
     } catch (err) {
       console.error("Failed to fetch guest courses:", err);
-      // หากเกิดข้อผิดพลาดจาก API ให้ยังคงแสดง IoT 101 เพื่อไม่ให้หน้าแรกว่างเปล่า
-      const guestIoT101 = {
-        ...IOT_101_COURSE,
-        is_enrolled: false,
-        progressPercent: null,
-      };
-      setCourses([guestIoT101]);
-      setError("ไม่สามารถโหลดคอร์สเพิ่มเติมจากเซิร์ฟเวอร์ได้ในขณะนี้");
+      setCourses([]);
+      setError("ไม่สามารถโหลดคอร์สจากเซิร์ฟเวอร์ได้ในขณะนี้");
     } finally {
       setLoading(false);
     }

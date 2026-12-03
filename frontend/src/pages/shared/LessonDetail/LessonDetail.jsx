@@ -92,7 +92,8 @@ function LessonDetail() {
   const [lessonStatus, setLessonStatus] = useState("published");
 
   // ตรวจสอบว่าเป็นบทเรียน IoT 101 หรือไม่
-  const isIoT101 = classroomId === "iot-101" || String(lessonId).startsWith("ep-");
+  // Phase 2 ข้อ 5: IoT 101 เป็นคอร์สจริงแล้ว ไม่ใช้ Mock Data
+  const isIoT101 = false;
   const interactiveMeta = isIoT101 ? EPISODE_INTERACTIVE_DATA[lessonId] : null;
 
   // Learning Journey (ข้อ 26): มีโจทย์ภารกิจ = แก้ปัญหา, มีกิจกรรม/จำลองให้ทำ = ลงมือทำ,

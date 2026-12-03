@@ -6,6 +6,8 @@ import useAuthStore from "../../../store/useAuthStore";
 import { IOT_101_COURSE, IOT_101_CHAPTERS } from "../../../data/iot101Data";
 import ClassroomHero from "./components/ClassroomHero";
 import IoT101Section from "./components/IoT101Section";
+import { IoTBlueprintPanel } from "../../../features/courses/iot101";
+import { isIoT101Course } from "../IoT101Redirect/IoT101Redirect";
 import ClassroomTabs from "./components/ClassroomTabs";
 import QuizzesSection from "./components/QuizzesSection";
 import quizService from "../../../features/quizzes/services/quizService";
@@ -81,7 +83,8 @@ function ClassroomDetail() {
   const [targetUserId, setTargetUserId] = useState("");
 
   // ตรวจสอบว่าเป็นคอร์ส IoT 101 หรือไม่
-  const isIoT101 = classroomId === "iot-101";
+  // Phase 2 ข้อ 5: IoT 101 เป็นคอร์สจริงแล้ว ไม่ใช้ Mock Data (URL เดิมถูกพาไปที่ IoT101Redirect)
+  const isIoT101 = false;
 
   // State สำหรับ Expand / Collapse แต่ละ Chapter ของ IoT 101 (เริ่มต้นเปิด Chapter 0 และ 1)
   const [expandedChapters, setExpandedChapters] = useState({
@@ -462,6 +465,11 @@ function ClassroomDetail() {
             membersCount={membersCount}
             quizzesCount={quizzes.length}
           />
+
+          {/* IoT 101: พิมพ์เขียวระบบและ Skill Tree จากความก้าวหน้าจริง (Phase 2 ข้อ 5) */}
+          {activeTab === "lessons" && isIoT101Course(classroom) && (
+            <IoTBlueprintPanel lessons={lessons} showProgress={isEnrolled && !isOwnerOrAdmin} />
+          )}
 
           {/* แท็บแสดงบทเรียน (Lessons Tab) */}
           {activeTab === "lessons" && (

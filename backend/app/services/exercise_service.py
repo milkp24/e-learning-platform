@@ -1047,12 +1047,15 @@ class ExerciseService:
                 user_level = ul_query.first()
                 if not user_level:
                     base_level = Level.query.order_by(Level.level_number.asc()).first()
-                    user_level = UserLevel(
-                        user_id=user.user_id,
-                        level_id=base_level.level_id if base_level else uuid.uuid4(),
-                        current_xp=xp_earned
-                    )
-                    db.session.add(user_level)
+                    # ถ้ายังไม่มีตาราง Level ในระบบ (ฐานข้อมูลใหม่) ข้ามการสร้างระดับไปก่อน
+                    # เดิมสุ่ม level_id ที่ไม่มีอยู่จริง ทำให้ส่งแบบฝึกหัดไม่ได้ทั้งครั้ง (Foreign Key ผิด)
+                    if base_level:
+                        user_level = UserLevel(
+                            user_id=user.user_id,
+                            level_id=base_level.level_id,
+                            current_xp=xp_earned
+                        )
+                        db.session.add(user_level)
                 else:
                     user_level.current_xp = (user_level.current_xp or 0) + xp_earned
                     user_level.updated_at = datetime.now(timezone.utc)

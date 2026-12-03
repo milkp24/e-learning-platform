@@ -759,6 +759,20 @@ def run_e2e_tests():
             if not fm_quiz.course.has_member(student.user_id):
                 db.session.add(ClassroomMember(classroom_id=fm_quiz.course_id, user_id=student.user_id, status="enrolled"))
                 db.session.commit()
+            # Phase 2 ข้อ 5: Final Mission อยู่ในบทสุดท้ายของ IoT 101 ที่ปลดล็อกตามลำดับ
+            # จำลองว่าผู้เรียนเรียนจบบทก่อนหน้าครบแล้ว (กดปุ่ม "เรียนจบแล้ว")
+            from app.models.classroom import Lesson as _Lesson
+            from app.models.progress import LessonProgress as _LP
+            if fm_quiz.lesson_id:
+                fm_lesson = db.session.get(_Lesson, fm_quiz.lesson_id)
+                for prev in _Lesson.query.filter(_Lesson.classroom_id == fm_lesson.classroom_id,
+                                                 _Lesson.sequence_no < fm_lesson.sequence_no):
+                    lp = _LP.query.filter_by(user_id=student.user_id, lesson_id=prev.lesson_id).first()
+                    if not lp:
+                        lp = _LP(user_id=student.user_id, lesson_id=prev.lesson_id)
+                        db.session.add(lp)
+                    lp.status = "completed"
+                db.session.commit()
 
             res_att_u = client.post(f"/api/v1/quizzes/{fm_quiz.quiz_id}/attempts", headers=student_headers)
             att_u_id = (res_att_u.get_json() or {}).get("attempt", {}).get("attempt_id")

@@ -481,7 +481,40 @@ class TestUATPhase2API(unittest.TestCase):
         a = self.ok(self.c.post(f"{API}/exercises/{ex}/activities", headers=self.h["inst"], json={
             "type": "mission", "title": "ต่อเซนเซอร์เข้ากับแดชบอร์ด", "score": 0, "goal": "แสดงค่าอุณหภูมิบนแดชบอร์ด"}))["activity"]
         self.assertEqual(a["goal"], "แสดงค่าอุณหภูมิบนแดชบอร์ด")
-        self.skipTest("หน้า IoT 101 ยังใช้ข้อมูลคงที่ รอตัดสินใจแนวทาง (ข้อ 5)")
+
+        # ข้อ 5: IoT 101 อยู่ในระบบคอร์สจริงแล้ว (flask seed-iot101) ผู้เรียนเปิด Mission ท้ายบท ทำ และบันทึกผลได้
+        import uuid as _uuid
+        from app.models.classroom import ClassroomMember, Lesson
+        from app.models.exercise import Exercise
+        from app.models.gamification import Mission, MissionProgress
+        from app.seed_data import iot101_content
+        from app.services.iot101_seed_service import seed_iot101_course
+
+        course_id = _uuid.UUID(seed_iot101_course()["course_id"])
+        stu = self.u["stu"]
+        if not ClassroomMember.query.filter_by(classroom_id=course_id, user_id=stu.user_id).first():
+            db.session.add(ClassroomMember(classroom_id=course_id, user_id=stu.user_id, status="enrolled"))
+            db.session.commit()
+        lesson0 = Lesson.query.filter_by(classroom_id=course_id, sequence_no=0).first()
+        spec = iot101_content.CHAPTERS[0]["mission"]
+        mission_ex = Exercise.query.filter_by(lesson_id=lesson0.lesson_id, title=spec["title"]).first()
+        view = self.ok(self.c.get(f"{API}/exercises/{mission_ex.exercise_id}", headers=self.h["stu"]))["exercise"]
+        self.assertEqual(len(view["activities_data"]), 3)
+        self.ok(self.c.post(f"{API}/exercises/{mission_ex.exercise_id}/start", headers=self.h["stu"]))
+        answers = {}
+        for act, a_spec in zip(mission_ex.activities_data, spec["activities"]):
+            if act["type"] == "matching":
+                answers[act["id"]] = {p["left"]: p["right"] for p in a_spec["pairs"]}
+            elif act["type"] == "ordering":
+                answers[act["id"]] = list(a_spec["items"])
+            else:
+                answers[act["id"]] = "ต้นไม้เหี่ยว: ต้องรู้ความชื้นในดินและอุณหภูมิ"
+        result = self.ok(self.c.post(f"{API}/exercises/{mission_ex.exercise_id}/submit", headers=self.h["stu"],
+                                     json={"answers": answers}))["result"]
+        self.assertTrue(result["is_passed"])
+        mission_title = next(x["title"] for x in mission_ex.activities_data if x["type"] == "mission")
+        m = Mission.query.filter_by(title=mission_title).first()
+        self.assertEqual(MissionProgress.query.filter_by(user_id=stu.user_id, mission_id=m.mission_id).first().status, "completed")
 
     # ================= แบบทดสอบ UAT-046 ถึง 048 =================
     def test_uat_046_lesson_quiz(self):

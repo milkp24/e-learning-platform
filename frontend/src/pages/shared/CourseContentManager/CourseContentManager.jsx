@@ -40,7 +40,8 @@ function CourseContentManager() {
   const location = useLocation();
   const { hasRole } = useAuthStore();
 
-  const isIoT101 = classroomId === "iot-101";
+  // Phase 2 ข้อ 5: IoT 101 เป็นคอร์สจริงแล้ว จัดการเนื้อหาแบบคอร์สปกติ
+  const isIoT101 = false;
 
   // ข้อมูลหลัก
   const [course, setCourse] = useState(null);

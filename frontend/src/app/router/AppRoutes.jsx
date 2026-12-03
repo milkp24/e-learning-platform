@@ -34,6 +34,7 @@ import AdminStaff from "../../pages/admin/Staff";
 import AdminRoles from "../../pages/admin/Roles";
 import AdminCourses from "../../pages/admin/Courses";
 import AdminLessons from "../../pages/admin/Lessons";
+import IoT101Redirect from "../../pages/shared/IoT101Redirect/IoT101Redirect";
 import AdminQuizzes from "../../pages/admin/Quizzes";
 import AdminMissions from "../../pages/admin/Missions";
 import AdminSettings from "../../pages/admin/Settings";
@@ -147,6 +148,9 @@ function AppRoutes() {
       {/* 6. Public & Shared Course Discovery Routes (RoleAdaptiveLayout) */}
       <Route element={<RoleAdaptiveLayout />}>
         <Route path="/classrooms" element={<Classrooms />} />
+        {/* Phase 2 ข้อ 5: URL เดิมของ IoT 101 (Mock) พาไปคอร์สจริง */}
+        <Route path="/classrooms/iot-101" element={<IoT101Redirect />} />
+        <Route path="/classrooms/iot-101/*" element={<IoT101Redirect />} />
         <Route path="/classrooms/:id" element={<ClassroomDetail />} />
         <Route path="/courses/:id" element={<ClassroomDetail />} />
         <Route path="/about" element={<InfoPage page="about" />} />
