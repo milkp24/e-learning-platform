@@ -404,10 +404,11 @@ class Lesson(db.Model):
         primary_key=True,
         default=uuid.uuid4
     )
+    # ตรงกับฐานข้อมูลจริง (migration สร้างเป็น NOT NULL) ทุกจุดที่สร้างบทเรียนส่ง classroom_id เสมอ
     classroom_id = db.Column(
         UUID(as_uuid=True),
         db.ForeignKey("courses.classroom_id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True
     )
     chapter_id = db.Column(
