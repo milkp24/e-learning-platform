@@ -233,6 +233,10 @@ class Classroom(db.Model):
         str_id = str(user_id)
         return any(str(m.user_id) == str_id for m in self.members)
 
+    def visible_lesson_count(self) -> int:
+        """จำนวนบทที่ผู้เรียนเห็น (ไม่รวมฉบับร่าง)"""
+        return sum(1 for l in self.lessons if l.status != "draft")
+
     def to_dict(self, include_members: bool = False, include_lessons: bool = False) -> dict:
         """แปลงข้อมูลคอร์สเรียนเป็น Dictionary สำหรับส่งกลับผ่าน API"""
         data = {
@@ -251,9 +255,10 @@ class Classroom(db.Model):
             "visibility": self.visibility or COURSE_VISIBILITY_PUBLIC,
             "school_access_mode": self.school_access_mode or "all",
             "require_quiz_pass": bool(self.require_quiz_pass),
-            "member_count": len(self.members),
-            "lesson_count": len(self.lessons),
-            "chapter_count": len(self.chapters) if self.chapters else len(self.lessons),
+            # นับเฉพาะที่ผู้เรียนเห็น: ไม่รวมการลงทะเบียนที่ยกเลิก และบทฉบับร่าง
+            "member_count": sum(1 for m in self.members if m.status != "cancelled"),
+            "lesson_count": self.visible_lesson_count(),
+            "chapter_count": len(self.chapters) if self.chapters else self.visible_lesson_count(),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

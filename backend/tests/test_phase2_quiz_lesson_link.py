@@ -98,7 +98,11 @@ class TestQuizLessonLink(unittest.TestCase):
         self.assertIsNone(res.get_json()["quiz"]["lesson_id"])
 
     def test_04_list_shows_lesson_title_and_lock_state(self):
-        self._create(title="ท้ายบท 2", lesson_id=str(self.l2.lesson_id))
+        quiz_id = self._create(title="ท้ายบท 2", lesson_id=str(self.l2.lesson_id)).get_json()["quiz"]["quiz_id"]
+        # แบบทดสอบที่ยังไม่มีคำถามจะไม่แสดงให้ผู้เรียน จึงเพิ่มคำถาม 1 ข้อก่อน
+        res = self.client.post(f"/api/v1/quizzes/{quiz_id}/questions", headers=self.h_owner, json={
+            "question_text": "1+1", "question_type": "short_answer", "options": ["2"]})
+        self.assertIn(res.status_code, (200, 201))
         res = self.client.get(f"/api/v1/classrooms/{self.course.classroom_id}/quizzes", headers=self.h_student)
         self.assertEqual(res.status_code, 200)
         quiz = next(q for q in res.get_json()["quizzes"] if q["title"] == "ท้ายบท 2")

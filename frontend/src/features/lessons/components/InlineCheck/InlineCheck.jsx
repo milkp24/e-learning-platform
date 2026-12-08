@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
-import { LuCircleHelp, LuCircleCheck, LuCircleX, LuLoader, LuRotateCcw } from "react-icons/lu";
+import { LuCircleHelp, LuLoader, LuRotateCcw } from "react-icons/lu";
+import CheckStatusBox from "../../../../components/common/CheckStatusBox";
 import classroomService from "../../../../services/classroomService";
 import { parseCheck, hasAnswerKey, gradeLocally } from "../../utils/inlineCheck";
 
 // ======================================================
 // InlineCheck — คำถามแทรกในบทเรียน (Content ชนิด "check")
-// - ผู้เรียน: ส่งคำตอบไปตรวจที่ backend ได้ผลทันทีพร้อมเฉลยและคำอธิบาย ตอบซ้ำได้
+// - ผู้เรียน: ส่งคำตอบไปตรวจที่ backend ได้ผลทันที ตอบซ้ำได้
+//   ตอบผิด: บอกแค่ "ยังไม่ผ่านการตรวจสอบ" ไม่เฉลย ไม่ใบ้ ไม่ชี้ข้อที่ถูก แก้คำตอบแล้วกดตรวจใหม่ได้เลย
+//   ตอบถูก: "ผ่านการตรวจสอบแล้ว" แล้วจึงเห็นคำอธิบายของผู้สอน
 // - ผู้สอน / หน้าดูตัวอย่าง: ข้อมูลมีเฉลยอยู่แล้ว ตรวจในหน้าเว็บเลย ไม่บันทึกผล
 // status   = { answered, is_correct } จากความคืบหน้าของบท (null = ไม่ได้ติดตาม)
 // onAnswered(progress) = แจ้งความคืบหน้าใหม่หลังตอบ (ปุ่มเรียนจบจะได้อัปเดตทันที)
@@ -35,23 +38,31 @@ function InlineCheck({ content, status = null, onAnswered }) {
 
   const isShort = question.question_type === "short_answer";
   const canSubmit = isShort ? textAnswer.trim().length > 0 : Boolean(selected);
-  const locked = Boolean(result); // ตอบแล้ว: แสดงผลจนกว่าจะกด "ลองอีกครั้ง"
+  const passed = Boolean(result?.is_correct);
+  const locked = passed || submitting; // ผ่านแล้วล็อกไว้จนกว่าจะกด "ลองตอบอีกครั้ง" ตอบผิดแก้ต่อได้ทันที
+
+  // แก้คำตอบหลังตรวจแล้ว: ล้างผลเดิม เพื่อไม่ให้เข้าใจผิดว่าเป็นผลของคำตอบใหม่
+  const clearStaleResult = () => {
+    if (result) setResult(null);
+    if (error) setError("");
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     if (!canSubmit || submitting) return;
     const payload = isShort ? { text_answer: textAnswer } : { option_id: selected };
     setError("");
+    setResult(null);
 
     if (hasAnswerKey(question) || !content?.content_id || String(content.content_id).startsWith("temp")) {
-      setResult(gradeLocally(question, payload));
+      setResult(hideSolutionIfWrong(gradeLocally(question, payload)));
       return;
     }
 
     setSubmitting(true);
     try {
       const res = await classroomService.answerCheck(content.content_id, payload);
-      setResult(res.result);
+      setResult(hideSolutionIfWrong(res.result));
       if (res.progress) onAnswered?.(res.progress);
     } catch (err) {
       setError(err.response?.data?.message || "ส่งคำตอบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
@@ -66,12 +77,11 @@ function InlineCheck({ content, status = null, onAnswered }) {
     setTextAnswer("");
   };
 
+  // ไม่ไฮไลต์ข้อที่ถูก/ผิด เพื่อไม่ให้ตัดตัวเลือกจนเหลือข้อที่ถูก ผลบอกในกรอบผลตรวจด้านล่างเท่านั้น
   const optionStyle = (opt) => {
     const id = String(opt.id);
-    if (result) {
-      if (id === String(result.correct_option_id)) return "border-emerald-400 bg-emerald-50 text-emerald-900";
-      if (id === String(result.selected_option_id)) return "border-rose-300 bg-rose-50 text-rose-900";
-      return "border-gray-200 bg-white text-gray-500";
+    if (passed) {
+      return id === String(selected) ? "border-emerald-400 bg-emerald-50 text-emerald-900" : "border-gray-200 bg-white text-gray-500";
     }
     return id === String(selected)
       ? "border-[#004643] bg-[#ABD1C6]/25 text-[#004643]"
@@ -89,8 +99,12 @@ function InlineCheck({ content, status = null, onAnswered }) {
           คำถามระหว่างบทเรียน · {TYPE_LABELS[question.question_type]}
         </span>
         {status?.answered && !result && (
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-            ตอบแล้ว · ลองตอบอีกครั้งได้
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+              status.is_correct ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-gray-200 bg-white text-gray-600"
+            }`}
+          >
+            {status.is_correct ? "ผ่านการตรวจสอบแล้ว · ลองตอบอีกครั้งได้" : "ตอบแล้ว · ยังไม่ผ่าน"}
           </span>
         )}
       </div>
@@ -104,10 +118,16 @@ function InlineCheck({ content, status = null, onAnswered }) {
             value={textAnswer}
             disabled={locked}
             maxLength={500}
-            onChange={(e) => setTextAnswer(e.target.value)}
+            onChange={(e) => {
+              setTextAnswer(e.target.value);
+              clearStaleResult();
+            }}
+            aria-invalid={result ? !result.is_correct : undefined}
             placeholder="พิมพ์คำตอบของคุณ"
             aria-label="คำตอบ"
-            className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#004643] focus:outline-none disabled:bg-gray-50"
+            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm focus:outline-none disabled:bg-gray-50 ${
+              result ? (result.is_correct ? "border-emerald-500" : "border-rose-500") : "border-gray-200 focus:border-[#004643]"
+            }`}
           />
         ) : (
           <div className={`grid gap-2 ${question.question_type === "true_false" ? "grid-cols-2" : ""}`}>
@@ -124,19 +144,19 @@ function InlineCheck({ content, status = null, onAnswered }) {
                   value={opt.id}
                   checked={String(selected) === String(opt.id)}
                   disabled={locked}
-                  onChange={() => setSelected(opt.id)}
+                  onChange={() => {
+                    setSelected(opt.id);
+                    clearStaleResult();
+                  }}
                   className="h-4 w-4 accent-[#004643]"
                 />
                 <span className="flex-1">{opt.text}</span>
-                {result && String(opt.id) === String(result.correct_option_id) && (
-                  <LuCircleCheck className="h-4 w-4 text-emerald-600" aria-label="คำตอบที่ถูก" />
-                )}
               </label>
             ))}
           </div>
         )}
 
-        {!result && (
+        {!passed && (
           <button
             type="submit"
             disabled={!canSubmit || submitting}
@@ -149,49 +169,36 @@ function InlineCheck({ content, status = null, onAnswered }) {
         {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
       </form>
 
-      {result && (
-        <div
-          role="status"
-          className={`rounded-xl border p-4 space-y-2 ${
-            result.is_correct ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"
-          }`}
-        >
-          <p
-            className={`flex items-center gap-1.5 text-sm font-bold ${
-              result.is_correct ? "text-emerald-800" : "text-amber-800"
-            }`}
-          >
-            {result.is_correct ? (
-              <LuCircleCheck className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <LuCircleX className="h-4 w-4" aria-hidden="true" />
+      <div aria-live="polite">
+        {result && (
+          <CheckStatusBox isCorrect={Boolean(result.is_correct)} className="mt-0">
+            {/* ส่วนนี้แสดงเฉพาะตอนผ่านแล้ว (CheckStatusBox ไม่แสดง children เมื่อยังไม่ผ่าน) */}
+            {result.feedback && <p className="whitespace-pre-wrap text-sm text-gray-800">{result.feedback}</p>}
+            {result.explanation && (
+              <p className="whitespace-pre-wrap text-sm text-gray-700">
+                <span className="font-semibold">คำอธิบาย: </span>
+                {result.explanation}
+              </p>
             )}
-            {result.is_correct ? "ถูกต้อง!" : "ยังไม่ถูก"}
-          </p>
-          {!result.is_correct && isShort && result.accepted_answers?.length > 0 && (
-            <p className="text-sm text-gray-800">
-              คำตอบที่ถูก: <span className="font-semibold">{result.accepted_answers.join(" / ")}</span>
-            </p>
-          )}
-          {result.feedback && <p className="whitespace-pre-wrap text-sm text-gray-800">{result.feedback}</p>}
-          {result.explanation && (
-            <p className="whitespace-pre-wrap text-sm text-gray-700">
-              <span className="font-semibold">คำอธิบาย: </span>
-              {result.explanation}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={retry}
-            className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold text-[#004643] hover:underline cursor-pointer"
-          >
-            <LuRotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            ลองตอบอีกครั้ง
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={retry}
+              className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold text-[#004643] hover:underline cursor-pointer"
+            >
+              <LuRotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              ลองตอบอีกครั้ง
+            </button>
+          </CheckStatusBox>
+        )}
+      </div>
     </section>
   );
+}
+
+// กันไว้อีกชั้น: ตอบผิดต้องไม่มีเฉลย คำใบ้ หรือคำอธิบาย แม้ข้อมูลจะติดมา (เช่น หน้าดูตัวอย่างของผู้สอน)
+function hideSolutionIfWrong(result) {
+  if (!result || result.is_correct) return result;
+  return { ...result, feedback: "", explanation: "", correct_option_id: null, accepted_answers: null };
 }
 
 export default InlineCheck;

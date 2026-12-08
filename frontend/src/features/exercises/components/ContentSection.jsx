@@ -1,6 +1,7 @@
 import { LuFileText, LuImage, LuVideo, LuCode } from "react-icons/lu";
 import CodeBlock from "../../../features/lessons/components/CodeBlock/CodeBlock";
 import { resolveMediaUrl } from "../../../utils/mediaUrl";
+import VideoPlayer from "../../../components/common/VideoPlayer";
 
 /**
  * ContentSection Component
@@ -32,6 +33,9 @@ function ContentSection({ contents = [] }) {
           const type = (item.type || "").toLowerCase();
           const title = item.title || item.caption || `เนื้อหาส่วนที่ ${index + 1}`;
           const contentData = item.content_data || "";
+          // คำบรรยายแสดงเฉพาะเมื่อไม่ซ้ำกับหัวข้อ (เดิมหัวข้อขึ้นซ้ำ 2 ครั้งทั้งรูปและโค้ด)
+          const rawCaption = String(item.caption || "").trim();
+          const caption = rawCaption && rawCaption !== String(title).trim() ? rawCaption : "";
 
           return (
             <div
@@ -70,48 +74,24 @@ function ContentSection({ contents = [] }) {
                       }}
                     />
                   </div>
-                  {item.caption && (
+                  {caption && (
                     <p className="text-xs text-[#6B7773] italic">
-                      {item.caption}
+                      {caption}
                     </p>
                   )}
                 </div>
               )}
 
               {type === "video" && (
-                <div className="space-y-2 text-center">
-                  <div className="overflow-hidden rounded-xl bg-black border border-[#E5E9E7] p-2">
-                    <video
-                      src={resolveMediaUrl(contentData)}
-                      controls
-                      className="mx-auto max-h-[460px] w-full rounded-lg"
-                    >
-                      เบราว์เซอร์ของคุณไม่รองรับการเล่นวิดีโอ
-                    </video>
-                  </div>
-                  {item.caption && (
-                    <p className="text-xs text-[#6B7773] italic">
-                      {item.caption}
-                    </p>
-                  )}
-                  {contentData && (
-                    <a
-                      href={contentData}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block text-xs text-[#6B7773] hover:text-[#004643] underline font-mono"
-                    >
-                      เปิดลิงก์วิดีโอต้นฉบับ ↗
-                    </a>
-                  )}
-                </div>
+                // ตัวเล่นกลาง: YouTube, ไฟล์ที่อัปโหลด หรือลิงก์ .mp4/.webm (เดิมส่ง YouTube เข้า <video> จึงเล่นไม่ได้)
+                <VideoPlayer url={contentData} caption={caption} />
               )}
 
               {(type === "code" || type === "code_example") && (
                 <CodeBlock
                   code={contentData}
                   language={item.language || "plaintext"}
-                  caption={item.caption || title}
+                  caption={caption || undefined}
                 />
               )}
             </div>

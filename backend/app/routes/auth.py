@@ -470,6 +470,20 @@ def login():
             "message": f"บัญชีนี้อยู่ในสถานะ {user.status} กรุณาติดต่อผู้ดูแลระบบ"
         }), 403
 
+    # 4.1 ข้อ 1.7: ตรวจอายุสิทธิ์การใช้งาน
+    if user.is_access_expired():
+        from app.services.audit_helper import record_audit
+        record_audit(user, "USER_LOGIN_FAILED", "user", user.user_id,
+                     {"email": user.email, "reason": "access_expired",
+                      "access_expires_at": user.access_expires_at.isoformat()})
+        db.session.commit()
+        return jsonify({
+            "error": "Forbidden",
+            "code": "ACCESS_EXPIRED",
+            "message": "สิทธิ์การใช้งานของบัญชีนี้หมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อต่ออายุ",
+            "access_expires_at": user.access_expires_at.isoformat(),
+        }), 403
+
     # 5. สร้าง Access Token ตาม Session Timeout จาก System Settings (หรือ Config)
     session_timeout_delta = get_session_timeout_delta()
     access_token = create_access_token(
@@ -594,6 +608,12 @@ def refresh():
         return jsonify({
             "error": "Forbidden",
             "message": "User account is no longer active."
+        }), 403
+    if user.is_access_expired():
+        return jsonify({
+            "error": "Forbidden",
+            "code": "ACCESS_EXPIRED",
+            "message": "สิทธิ์การใช้งานของบัญชีนี้หมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อต่ออายุ",
         }), 403
 
     # Token Rotation: เพิกถอน Token เก่า

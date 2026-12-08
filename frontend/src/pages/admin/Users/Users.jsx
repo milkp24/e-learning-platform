@@ -12,6 +12,7 @@ import EditUserModal from "./components/EditUserModal";
 import CreateUserModal from "./components/CreateUserModal";
 import DeleteUserConfirmModal from "./components/DeleteUserConfirmModal";
 import SetPasswordModal from "./components/SetPasswordModal";
+import AccessExpiryModal from "./components/AccessExpiryModal";
 import { notify } from "../../../store/useToastStore";
 import useUrlParam from "../../../hooks/useUrlParam";
 
@@ -197,6 +198,7 @@ function Users() {
 
   // ข้อ 8: ตั้งรหัสผ่านใหม่ (เฉพาะ Super Admin)
   const [passwordTarget, setPasswordTarget] = useState(null);
+  const [expiryTarget, setExpiryTarget] = useState(null);
 
   const handleOpenDeleteModal = (user) => {
     if (!canDeleteUser) {
@@ -264,6 +266,7 @@ function Users() {
           onOpenEditModal={openEditModal}
           onOpenDeleteModal={handleOpenDeleteModal}
           onOpenPasswordModal={setPasswordTarget}
+          onOpenExpiryModal={setExpiryTarget}
           canEditUser={canEditUser}
           canDeleteUser={canDeleteUser}
           currentUserId={currentUser?.user_id || currentUser?.id}
@@ -325,6 +328,17 @@ function Users() {
         onClose={() => setPasswordTarget(null)}
         user={passwordTarget}
         onPasswordSet={(message) => notify.show("success", message)}
+      />
+
+      {/* 7.2 Access Expiry Modal (ข้อ 1.7) */}
+      <AccessExpiryModal
+        isOpen={Boolean(expiryTarget)}
+        onClose={() => setExpiryTarget(null)}
+        user={expiryTarget}
+        onSaved={(updatedUser, message) => {
+          notify.show("success", message || "บันทึกอายุสิทธิ์เรียบร้อยแล้ว");
+          if (updatedUser) handleUserUpdated(updatedUser);
+        }}
       />
 
       {/* 8. Delete User Confirm Modal */}

@@ -17,10 +17,15 @@ function CreateQuizModal({
   courses = [],
   onSubmit,
   loading = false,
+  // สร้างจากหน้าบทเรียน: ล็อกคอร์สและบทไว้ ไม่ต้องเลือกเอง
+  initialCourseId = "",
+  initialLessonId = "",
+  contextLabel = "",
 }) {
+  const lockContext = Boolean(initialCourseId && initialLessonId);
   const [title, setTitle] = useState("");
-  const [courseId, setCourseId] = useState("");
-  const [lessonId, setLessonId] = useState("");
+  const [courseId, setCourseId] = useState(initialCourseId);
+  const [lessonId, setLessonId] = useState(initialLessonId);
   const [description, setDescription] = useState("");
   const [passingScore, setPassingScore] = useState(70);
   const [maxAttempts, setMaxAttempts] = useState("");
@@ -84,31 +89,40 @@ function CreateQuizModal({
             />
           </div>
 
-          {/* เลือกคอร์สเรียน */}
-          <div>
-            <label className="block text-xs font-bold text-[#26332F] mb-1">
-              คอร์สเรียนที่สังกัด *
-            </label>
-            <select
-              required
-              value={courseId}
-              onChange={(e) => {
-                setCourseId(e.target.value);
-                setLessonId("");
-              }}
-              className="w-full rounded-xl border border-[#E5E9E7] px-4 py-2.5 text-sm outline-none focus:border-[#ABD1C6] cursor-pointer bg-white"
-            >
-              <option value="">-- กรุณาเลือกคอร์สเรียน --</option>
-              {courses.map((c) => (
-                <option key={c.classroom_id || c.id} value={c.classroom_id || c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </div>
+          {lockContext ? (
+            <div className="rounded-xl border border-[#ABD1C6] bg-[#ABD1C6]/15 px-4 py-2.5 text-xs text-[#26332F]">
+              <span className="font-bold">แบบทดสอบท้ายบทของ: </span>
+              <span>{contextLabel || "บทเรียนนี้"}</span>
+            </div>
+          ) : (
+            <>
+            {/* เลือกคอร์สเรียน */}
+            <div>
+              <label className="block text-xs font-bold text-[#26332F] mb-1">
+                คอร์สเรียนที่สังกัด *
+              </label>
+              <select
+                required
+                value={courseId}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setLessonId("");
+                }}
+                className="w-full rounded-xl border border-[#E5E9E7] px-4 py-2.5 text-sm outline-none focus:border-[#ABD1C6] cursor-pointer bg-white"
+              >
+                <option value="">-- กรุณาเลือกคอร์สเรียน --</option>
+                {courses.map((c) => (
+                  <option key={c.classroom_id || c.id} value={c.classroom_id || c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {/* ผูกกับบทเรียน (แบบทดสอบท้ายบท) */}
-          <LessonSelect courseId={courseId} value={lessonId} onChange={setLessonId} />
+            {/* ผูกกับบทเรียน (แบบทดสอบท้ายบท) */}
+            <LessonSelect courseId={courseId} value={lessonId} onChange={setLessonId} />
+            </>
+          )}
 
           {/* คำอธิบาย */}
           <div>

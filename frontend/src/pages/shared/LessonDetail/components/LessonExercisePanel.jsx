@@ -41,7 +41,7 @@ function LessonExercisePanel({ classroomId, lessonId, isOwnerOrAdmin = false }) 
         </div>
         {isOwnerOrAdmin && (
           <Link
-            to={`${basePath}/new?lesson_id=${lessonId}`}
+            to={`${basePath}/new?lesson_id=${lessonId}&return_to=${encodeURIComponent(`/classrooms/${classroomId}/lessons/${lessonId}`)}`}
             className="inline-flex items-center gap-1 rounded-xl bg-[#ABD1C6] px-3 py-1.5 text-xs font-bold text-[#26332F] hover:bg-[#9cc4b9] transition shadow-2xs"
           >
             <LuPlus className="h-3.5 w-3.5" aria-hidden="true" />

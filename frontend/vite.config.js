@@ -8,4 +8,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // ชั่วคราวสำหรับทดสอบหน้าเว็บ: ส่ง /api ต่อไปที่ Flask ให้อยู่ origin เดียวกัน
+  server: {
+    proxy: {
+      "/api": "http://localhost:5000",
+    },
+  },
 });

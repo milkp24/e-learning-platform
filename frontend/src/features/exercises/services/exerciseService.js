@@ -174,6 +174,15 @@ const exerciseService = {
   },
 
   /**
+   * ตรวจคำตอบกิจกรรม Fill Code ทีละข้อระหว่างทำ (Backend ตรวจกับเฉลยจริง ไม่ส่งเฉลยกลับ)
+   * @returns {Promise<{activity_id: string, answer: string, is_correct: boolean}>}
+   */
+  async checkActivityAnswer(exerciseId, activityId, answer) {
+    const response = await api.post(`/exercises/${exerciseId}/activities/${activityId}/check`, { answer });
+    return response.data;
+  },
+
+  /**
    * ส่งคำตอบและประเมินผลคะแนน
    * @param {string} exerciseId
    * @param {Object} payload - { attempt_id, answers: { [act_id]: string }, checklists: [checklist_id] }

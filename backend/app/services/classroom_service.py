@@ -857,7 +857,8 @@ class ClassroomService:
                 item["email"] = emails.get(item["user_id"])
         return {
             "classroom_id": str(classroom.classroom_id),
-            "member_count": len(members),
+            # นับเหมือน Classroom.to_dict (ไม่รวมการลงทะเบียนที่ยกเลิก) รายการยังแสดงครบให้ผู้สอนเห็นสถานะ
+            "member_count": sum(1 for m in classroom.members if m.status != "cancelled"),
             "members": members,
         }
 

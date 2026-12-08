@@ -412,6 +412,23 @@ def submit_exercise_attempt(exercise_id):
         return internal_error(e)
 
 
+@exercises_bp.route("/exercises/<exercise_id>/activities/<activity_id>/check", methods=["POST"])
+@jwt_required()
+def check_activity_answer(exercise_id, activity_id):
+    """ตรวจคำตอบกิจกรรม Fill Code ทีละข้อระหว่างทำ (ไม่ส่งเฉลยกลับ และไม่คิดคะแนน)"""
+    user = get_current_user()
+    if not user:
+        return jsonify({"error": "Unauthorized", "message": "กรุณาเข้าสู่ระบบก่อนตรวจคำตอบ"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify(ExerciseService.check_activity_answer(exercise_id, activity_id, data, user)), 200
+    except ExerciseServiceError as e:
+        return jsonify({"error": "Error", "message": e.message}), e.status_code
+    except Exception as e:
+        db.session.rollback()
+        return internal_error(e)
+
+
 @exercises_bp.route("/exercises/<exercise_id>/result", methods=["GET"])
 @jwt_required()
 def get_exercise_result(exercise_id):

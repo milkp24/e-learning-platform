@@ -230,35 +230,41 @@ class UserService:
             raise UserServiceError("User not found.", 404, "Not Found")
 
         # 1. Enrolled Courses & Progress
-        memberships = (
-            ClassroomMember.query.filter_by(user_id=current_user.user_id)
-            .order_by(ClassroomMember.joined_at.desc())
-            .all()
-        )
+        # ไม่แสดงการลงทะเบียนที่ยกเลิกแล้ว
+        # คอร์สที่เก็บถาวร (archived) ยังแสดง เพราะผู้เรียนเดิมยังเรียนต่อได้ (ให้ตรงกับหน้า "คอร์สเรียนของฉัน")
+        # ส่ง is_archived ไปให้หน้าเว็บติดป้าย "เก็บถาวร"
+        memberships = [
+            m for m in (
+                ClassroomMember.query.filter_by(user_id=current_user.user_id)
+                .order_by(ClassroomMember.joined_at.desc())
+                .all()
+            )
+            if m.status != "cancelled" and m.classroom
+        ]
         enrolled_courses = []
         total_progress_sum = 0.0
+
+        from app.services.lesson_service import LessonService
 
         for m in memberships:
             c = m.classroom
             if not c:
                 continue
 
-            lp = LearningProgress.query.filter_by(user_id=current_user.user_id, course_id=c.classroom_id).first()
-            if lp and lp.progress_percent is not None:
-                progress_pct = float(lp.progress_percent)
-                course_status = lp.status
+            # คำนวณจากบทที่เรียนจบจริงทุกครั้ง นับเฉพาะบทที่ผู้เรียนเห็น (ไม่รวมฉบับร่าง)
+            # เดิมใช้ LearningProgress ซึ่งอัปเดตเฉพาะตอนสอบผ่าน % จึงค้างหลังกด "เรียนจบแล้ว"
+            learner_lessons = LessonService.get_learner_lessons(c.classroom_id)
+            total_lessons = len(learner_lessons)
+            if total_lessons > 0:
+                completed_count = LessonProgress.query.filter(
+                    LessonProgress.user_id == current_user.user_id,
+                    LessonProgress.lesson_id.in_([l.lesson_id for l in learner_lessons]),
+                    LessonProgress.status == "completed"
+                ).count()
+                progress_pct = round((completed_count / total_lessons) * 100, 1)
             else:
-                total_lessons = len(c.lessons)
-                if total_lessons > 0:
-                    completed_count = LessonProgress.query.filter(
-                        LessonProgress.user_id == current_user.user_id,
-                        LessonProgress.lesson_id.in_([l.lesson_id for l in c.lessons]),
-                        LessonProgress.status == "completed"
-                    ).count()
-                    progress_pct = round((completed_count / total_lessons) * 100, 1)
-                else:
-                    progress_pct = 0.0
-                course_status = "completed" if progress_pct >= 100.0 else "in_progress"
+                progress_pct = 0.0
+            course_status = "completed" if progress_pct >= 100.0 else "in_progress"
 
             total_progress_sum += progress_pct
             c_dict = c.to_dict()
@@ -266,6 +272,7 @@ class UserService:
             c_dict["progress_percent"] = progress_pct
             c_dict["enrollment_status"] = m.status
             c_dict["course_status"] = course_status
+            c_dict["is_archived"] = c.status == "archived"
             c_dict["joined_at"] = m.joined_at.isoformat() if m.joined_at else None
             enrolled_courses.append(c_dict)
 
@@ -326,9 +333,30 @@ class UserService:
         user_badges = UserBadge.query.filter_by(user_id=current_user.user_id).all()
         badges_data = [b.to_dict() for b in user_badges]
 
-        # 4. Daily Quests / Missions
+        # 4. Missions ของคอร์สที่ลงทะเบียน (เดิมดึง Mission ทุกตัวในระบบ ผู้เรียนจึงเห็นภารกิจของคอร์สที่ไม่ได้เรียน)
+        # Mission ผูกกับกิจกรรมชนิด "mission" ในแบบฝึกหัดด้วยชื่อ จึงหาจากแบบฝึกหัดที่เผยแพร่ในบทที่เปิดอยู่
+        from app.models.exercise import Exercise
         daily_quests = []
-        missions = Mission.query.all()
+        course_ids = [m.classroom_id for m in memberships if m.classroom.status == "active"]
+        mission_links = {}
+        if course_ids:
+            exercises = (
+                Exercise.query.join(Lesson, Exercise.lesson_id == Lesson.lesson_id)
+                .filter(Lesson.classroom_id.in_(course_ids), Lesson.status != "draft", Exercise.status == "published")
+                .order_by(Lesson.sequence_no.asc())
+                .all()
+            )
+            for ex in exercises:
+                for act in ex.activities_data or []:
+                    if isinstance(act, dict) and act.get("type") == "mission" and act.get("title"):
+                        mission_links.setdefault(act["title"], {
+                            "course_id": str(ex.lesson.classroom_id),
+                            "exercise_id": str(ex.exercise_id),
+                            "lesson_title": ex.lesson.title,
+                        })
+        missions = Mission.query.filter(Mission.title.in_(list(mission_links))).all() if mission_links else []
+        order = {title: i for i, title in enumerate(mission_links)}
+        missions.sort(key=lambda m: order.get(m.title, 0))
         user_mp_map = {
             str(mp.mission_id): mp
             for mp in MissionProgress.query.filter_by(user_id=current_user.user_id).all()
@@ -341,7 +369,8 @@ class UserService:
                 "description": m.description,
                 "xp": m.reward_xp or 0,
                 "completed": mp.status == "completed" if mp else False,
-                "status": mp.status if mp else "not_started"
+                "status": mp.status if mp else "not_started",
+                **mission_links.get(m.title, {}),
             })
 
         return {
@@ -1024,6 +1053,85 @@ class UserService:
             "message": f"ตั้งรหัสผ่านใหม่ให้ {target.email} เรียบร้อยแล้ว ผู้ใช้ต้องเข้าสู่ระบบใหม่ด้วยรหัสผ่านนี้",
             "user": target.to_dict(),
         }
+
+    @classmethod
+    def set_user_access_expiry(
+        cls,
+        user_id_raw: str,
+        caller: User | None,
+        data: dict | None,
+        remote_addr: str | None = None,
+    ) -> dict:
+        """
+        ข้อ 1.7 กำหนดอายุสิทธิ์การใช้งาน (เฉพาะ Super Admin)
+        - body: {"expires_at": "YYYY-MM-DD"} = ใช้ได้ถึงสิ้นวันนั้นตามเวลาไทย (23:59:59 +07:00)
+                หรือ ISO datetime เต็ม · null / "" = ไม่มีวันหมดอายุ
+        - ห้ามกำหนดให้บัญชีตัวเองหรือบัญชี Super Admin (Super Admin ไม่หมดอายุ)
+        - วันที่ผ่านมาแล้ว = หมดสิทธิ์ทันที และ Token เดิมใช้ต่อไม่ได้
+        - บันทึก Audit Log `USER_ACCESS_EXPIRY_CHANGED` (ค่าเดิม → ค่าใหม่)
+        """
+        from datetime import datetime, timedelta, timezone
+
+        if not caller:
+            raise UserServiceError("Caller not found.", 401, "Unauthorized")
+        if not caller.has_role("super_admin"):
+            raise UserServiceError("เฉพาะ Super Admin เท่านั้นที่กำหนดอายุสิทธิ์การใช้งานได้", 403, "Forbidden")
+        try:
+            u_uuid = uuid.UUID(str(user_id_raw))
+        except (ValueError, TypeError):
+            raise UserServiceError("รูปแบบรหัสผู้ใช้ไม่ถูกต้อง", 400, "Bad Request")
+        target = db.session.get(User, u_uuid)
+        if not target:
+            raise UserServiceError("ไม่พบบัญชีผู้ใช้", 404, "Not Found")
+        if str(target.user_id) == str(caller.user_id) or target.has_role("super_admin"):
+            raise UserServiceError("บัญชี Super Admin ไม่มีวันหมดอายุ จึงกำหนดอายุสิทธิ์ไม่ได้", 403, "Forbidden")
+
+        raw = (data or {}).get("expires_at")
+        new_value = None
+        if raw not in (None, ""):
+            if not isinstance(raw, str):
+                raise UserServiceError("รูปแบบวันหมดอายุไม่ถูกต้อง", 400, "Validation Error")
+            text = raw.strip()
+            try:
+                if len(text) == 10:
+                    day = datetime.strptime(text, "%Y-%m-%d")
+                    bangkok = timezone(timedelta(hours=7))
+                    new_value = day.replace(hour=23, minute=59, second=59, tzinfo=bangkok).astimezone(timezone.utc)
+                else:
+                    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
+                    new_value = parsed.astimezone(timezone.utc)
+            except ValueError:
+                raise UserServiceError("รูปแบบวันหมดอายุไม่ถูกต้อง ใช้ YYYY-MM-DD", 400, "Validation Error")
+
+        old_value = target.access_expires_at
+        target.access_expires_at = new_value
+        db.session.add(AuditLog(
+            user_id=caller.user_id,
+            action="USER_ACCESS_EXPIRY_CHANGED",
+            entity_type="user",
+            entity_id=target.user_id,
+            details={
+                "target_email": target.email,
+                "old_expires_at": old_value.isoformat() if old_value else None,
+                "new_expires_at": new_value.isoformat() if new_value else None,
+            },
+            ip_address=remote_addr,
+        ))
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise UserServiceError("บันทึกอายุสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500, "Internal Server Error")
+
+        if new_value is None:
+            message = f"ยกเลิกวันหมดอายุของ {target.email} แล้ว ใช้งานได้ไม่จำกัด"
+        elif target.is_access_expired():
+            message = f"สิทธิ์ของ {target.email} หมดอายุแล้ว ผู้ใช้เข้าสู่ระบบไม่ได้จนกว่าจะต่ออายุ"
+        else:
+            message = f"กำหนดวันหมดอายุของ {target.email} เรียบร้อยแล้ว"
+        return {"message": message, "user": target.to_dict()}
 
     @classmethod
     def delete_user(cls, user_id_raw: str, caller: User | None, remote_addr: str | None = None) -> dict:

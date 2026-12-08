@@ -1,4 +1,5 @@
-import { LuVideo, LuCode } from "react-icons/lu";
+import { LuCode } from "react-icons/lu";
+import VideoSourceInput, { validateVideoValue } from "../../../../components/common/VideoSourceInput";
 
 export const CODE_LANGUAGE_OPTIONS = [
   { value: "plaintext", label: "ข้อความธรรมดา" },
@@ -17,37 +18,17 @@ export const CODE_LANGUAGE_OPTIONS = [
 
 /** ตรวจลิงก์วิดีโอฝั่งหน้าเว็บ คืนข้อความผิดพลาด หรือ "" ถ้าผ่าน (Backend ตรวจซ้ำ) */
 export function validateVideoUrl(url) {
-  const v = (url || "").trim();
-  if (!v) return "";
-  if (!/^https?:\/\//i.test(v) && !v.startsWith("/")) {
-    return "ลิงก์วิดีโอต้องขึ้นต้นด้วย https:// เช่น ลิงก์ YouTube หรือไฟล์ .mp4";
-  }
-  return "";
+  return validateVideoValue(url);
 }
 
 /**
  * QuestionMediaFields — วิดีโอและตัวอย่างโค้ดประกอบคำถาม (Phase 2 ข้อ 10–11, UAT-019–020)
  */
 function QuestionMediaFields({ videoUrl, onVideoUrlChange, codeSnippet, onCodeSnippetChange, codeLanguage, onCodeLanguageChange }) {
-  const videoError = validateVideoUrl(videoUrl);
   return (
     <div className="rounded-2xl border border-[#E5E9E7] bg-[#FAFAFA] p-3.5 space-y-3">
-      <div>
-        <label className="text-xs font-bold text-[#26332F] flex items-center gap-1.5 mb-1">
-          <LuVideo className="h-4 w-4 text-[#004643]" aria-hidden="true" />
-          <span>วิดีโอประกอบคำถาม (ถ้ามี)</span>
-        </label>
-        <input
-          type="url"
-          value={videoUrl}
-          onChange={(e) => onVideoUrlChange(e.target.value)}
-          placeholder="ลิงก์ YouTube หรือไฟล์ .mp4 เช่น https://www.youtube.com/watch?v=..."
-          className={`w-full rounded-xl border bg-white px-3.5 py-2 text-xs sm:text-sm outline-none focus:border-[#ABD1C6] ${
-            videoError ? "border-rose-300" : "border-[#E5E9E7]"
-          }`}
-        />
-        {videoError && <p className="mt-1 text-[11px] text-rose-600">{videoError}</p>}
-      </div>
+      {/* วิดีโอ: อัปโหลดจากเครื่อง / ลิงก์ YouTube / ลิงก์ไฟล์วิดีโอ */}
+      <VideoSourceInput value={videoUrl} onChange={onVideoUrlChange} label="วิดีโอประกอบคำถาม" />
 
       <div>
         <div className="flex items-center justify-between gap-2 mb-1">

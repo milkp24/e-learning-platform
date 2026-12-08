@@ -13,7 +13,10 @@
 # - แตะเฉพาะข้อมูลของคอร์ส IoT 101 เท่านั้น
 # วิธีใช้: cd backend && flask seed-iot101
 # =====================================================================
+import os
+import re
 import secrets
+import shutil
 import uuid
 
 from app.extensions import db
@@ -31,6 +34,31 @@ from app.services.exercise_service import ExerciseService
 INSTRUCTOR_EMAIL = "iot101_instructor@elearning.internal"
 # namespace คงที่ ใช้สร้าง id กิจกรรมแบบเดิมทุกครั้งที่รัน seed
 ACTIVITY_NAMESPACE = uuid.UUID("6f1d5c1e-4a51-4b8e-9c55-101101101101")
+
+
+def pick_course_lesson(course_id, seq, title=None):
+    """เลือกบทที่ใช้จริงเมื่อมีหลายบทลำดับเดียวกัน (ข้อมูลเก่าเคยมีบทซ้ำ)
+
+    เดิมใช้ .first() ซึ่งเลือกบทไม่แน่นอน ทำให้รันซ้ำแล้วไปแก้ชื่อบทเก่าที่ค้างให้กลายเป็นบทซ้ำ
+    เลือกบทที่ไม่ใช่ฉบับร่าง และมีแบบทดสอบ/EP/เนื้อหาผูกอยู่มากที่สุด
+    เสมอกันเลือกบทที่ชื่อตรงหลักสูตร แล้วจึงเรียงตามรหัส (ให้ผลเหมือนเดิมทุกครั้ง)
+    """
+    candidates = Lesson.query.filter_by(classroom_id=course_id, sequence_no=seq).all()
+    if not candidates:
+        return None
+
+    def score(lesson):
+        return (
+            lesson.status != "draft",
+            Quiz.query.filter_by(lesson_id=lesson.lesson_id).count(),
+            Episode.query.filter_by(lesson_id=lesson.lesson_id).count(),
+            Content.query.filter_by(lesson_id=lesson.lesson_id).count(),
+            title is not None and lesson.title == title,
+        )
+
+    best = max(score(lesson) for lesson in candidates)
+    tied = [lesson for lesson in candidates if score(lesson) == best]
+    return min(tied, key=lambda lesson: str(lesson.lesson_id))
 
 
 def _find_course():
@@ -191,6 +219,11 @@ def _sync_quiz(course: Classroom, lesson: Lesson, seq: int) -> tuple[Quiz, int]:
                     is_correct=opt.get("is_correct", False),
                     order_no=opt.get("order", 1),
                 ))
+        elif q_rec.question_type == "ordering":
+            # ข้อมูลเก่ามีเลข "1. 2. 3." นำหน้าตัวเลือก ซึ่งบอกเฉลยให้ผู้เรียน (B-02)
+            for opt in q_rec.options:
+                if opt.option_text:
+                    opt.option_text = re.sub(r"^\s*\d+\.\s*", "", opt.option_text)
         qq = QuizQuestion.query.filter_by(quiz_id=quiz.quiz_id, question_id=q_rec.question_id).first()
         if not qq:
             db.session.add(QuizQuestion(quiz_id=quiz.quiz_id, question_id=q_rec.question_id, order_no=count))
@@ -199,9 +232,32 @@ def _sync_quiz(course: Classroom, lesson: Lesson, seq: int) -> tuple[Quiz, int]:
     return quiz, count
 
 
+def ensure_seed_images() -> list[str]:
+    """
+    คัดลอกภาพประกอบคำถามแบบเลือกรูป (seed_data/images) ไปโฟลเดอร์อัปโหลด ถ้ายังไม่มี (B-12)
+    โฟลเดอร์ uploads/ ถูก gitignore ภาพจึงเก็บไว้ใน seed_data แล้วคัดลอกตอน seed
+    คืนรายชื่อไฟล์ที่คัดลอกใหม่
+    """
+    from app.services.media_service import MediaService
+    src_dir = os.path.join(os.path.dirname(os.path.abspath(content.__file__)), "images")
+    if not os.path.isdir(src_dir):
+        return []
+    dest_dir = MediaService.get_upload_dir()
+    copied = []
+    for name in sorted(os.listdir(src_dir)):
+        if not name.lower().endswith(".png"):
+            continue
+        dest = os.path.join(dest_dir, name)
+        if not os.path.exists(dest):
+            shutil.copyfile(os.path.join(src_dir, name), dest)
+            copied.append(name)
+    return copied
+
+
 def seed_iot101_course(instructor: User | None = None, commit: bool = True) -> dict:
     """สร้างหรืออัปเดตคอร์ส IoT 101 ทั้งหมด คืนสรุปจำนวนที่สร้าง/อัปเดต"""
     owner = _ensure_instructor(instructor)
+    ensure_seed_images()
     _ensure_skills()
     category = _ensure_category()
 
@@ -210,6 +266,13 @@ def seed_iot101_course(instructor: User | None = None, commit: bool = True) -> d
     if created:
         course = Classroom(instructor_id=owner.user_id, title=content.COURSE["title"])
         db.session.add(course)
+    # บัญชีระบบเจ้าของคอร์ส ต้องมีชื่อที่แสดง (เดิมหน้าคอร์สขึ้น "ผู้สอน: ไม่ระบุ")
+    inst = course.instructor if not created else owner
+    if inst is not None and inst.email == INSTRUCTOR_EMAIL:
+        if inst.profile is None:
+            db.session.add(UserProfile(user_id=inst.user_id, display_name="ทีมผู้สอน IoT 101"))
+        elif not (inst.profile.display_name or "").strip():
+            inst.profile.display_name = "ทีมผู้สอน IoT 101"
     course.title = content.COURSE["title"]
     course.description = content.COURSE["description"]
     course.category_id = category.category_id
@@ -233,7 +296,7 @@ def seed_iot101_course(instructor: User | None = None, commit: bool = True) -> d
         chapter.title = ch["title"]
         chapter.description = ch["description"]
 
-        lesson = Lesson.query.filter_by(classroom_id=course.classroom_id, sequence_no=seq).first()
+        lesson = pick_course_lesson(course.classroom_id, seq, ch["title"])
         if not lesson:
             lesson = Lesson(classroom_id=course.classroom_id, sequence_no=seq, title=ch["title"])
             db.session.add(lesson)

@@ -12,6 +12,7 @@ function UserTable({
   onOpenEditModal,
   onOpenDeleteModal,
   onOpenPasswordModal,
+  onOpenExpiryModal,
   canEditUser,
   canDeleteUser,
   currentUserId,
@@ -78,6 +79,7 @@ function UserTable({
               onOpenEditModal={onOpenEditModal}
               onOpenDeleteModal={onOpenDeleteModal}
               onOpenPasswordModal={onOpenPasswordModal}
+                onOpenExpiryModal={onOpenExpiryModal}
               canEditUser={canEditUser}
               canDeleteUser={canDeleteUser}
               currentUserId={currentUserId}

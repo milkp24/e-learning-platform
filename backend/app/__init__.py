@@ -1,3 +1,4 @@
+import click
 from flask import Flask, jsonify
 from app.config import Config
 from app.extensions import db, migrate, jwt, cors, limiter
@@ -86,6 +87,30 @@ def create_app(config_class=Config):
         success = provision_first_super_admin()
         if not success:
             raise SystemExit(1)
+
+    @app.cli.command("cleanup-demo-data")
+    @click.option("--apply", "do_apply", is_flag=True, help="ทำจริง (ไม่ใส่ = แสดงรายการอย่างเดียว)")
+    def cleanup_demo_data_command(do_apply):
+        """เก็บข้อมูลก่อน Demo: ซ่อนบทที่ค้างใน IoT 101 และเก็บคอร์สทดสอบเป็น archived (กู้คืนได้)"""
+        from app.services.demo_cleanup_service import apply_cleanup, plan_cleanup
+        plan = plan_cleanup()
+        print("== บทใน IoT 101 ที่ไม่อยู่ในหลักสูตร → เปลี่ยนเป็นฉบับร่าง")
+        for lesson in plan["stray_lessons"]:
+            print(f"   - #{lesson.sequence_no} {lesson.title} (status={lesson.status}) {lesson.lesson_id}")
+        if not plan["stray_lessons"]:
+            print("   (ไม่มี)")
+        print("== คอร์สทดสอบ → archived")
+        for c, lessons, members, why in plan["test_courses"]:
+            print(f"   - {c.title} | {lessons} บท | {members} สมาชิก | {why} | {c.classroom_id}")
+        if not plan["test_courses"]:
+            print("   (ไม่มี)")
+        if plan["instructor_note"]:
+            print(f"== หมายเหตุ: {plan['instructor_note']}")
+        if do_apply:
+            apply_cleanup(plan)
+            print("ทำเรียบร้อยแล้ว (กู้คืนได้: เปลี่ยนสถานะบท/คอร์สกลับในหน้าจัดการ)")
+        else:
+            print("ยังไม่ได้เปลี่ยนอะไร ถ้ารายการถูกต้องให้รันอีกครั้งพร้อม --apply")
 
     @app.cli.command("seed-iot101")
     def seed_iot101_command():

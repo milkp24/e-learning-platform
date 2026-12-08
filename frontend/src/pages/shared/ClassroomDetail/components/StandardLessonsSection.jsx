@@ -2,6 +2,7 @@ import { useState } from "react";
 import PageHeaderButton from "../../../../components/layout/PageHeader/PageHeaderButton";
 import { RowActionGroup, RowTextButton, RowIconButton } from "../../../../components/common/RowActions";
 import { Link } from "react-router-dom";
+import { plainText } from "../../../../utils/plainText";
 import {
   LuBookOpen,
   LuCirclePlay,
@@ -84,7 +85,7 @@ function StandardLessonsSection({
             </div>
             {ep.description && (
               <p className="text-[11px] text-[#6B7773] line-clamp-1 mt-0.5">
-                {ep.description}
+                {plainText(ep.description)}
               </p>
             )}
             {durationText && (
@@ -189,7 +190,7 @@ function StandardLessonsSection({
                 </span>
                 {lesson.description && (
                   <span className="hidden sm:inline text-gray-400 truncate max-w-md">
-                    • {lesson.description}
+                    • {plainText(lesson.description)}
                   </span>
                 )}
               </div>

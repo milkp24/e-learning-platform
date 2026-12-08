@@ -42,15 +42,19 @@ function LessonBreadcrumbHeader({
             <span className="rounded-lg bg-[#ABD1C6]/30 px-2.5 py-1 font-mono text-xs font-bold text-[#004643]">
               {episodeData ? episodeData.episode.code : `ลำดับที่ #${lesson?.sequence_no}`}
             </span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                lesson?.status === "published"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {lesson?.status === "published" ? "เผยแพร่แล้ว" : "ฉบับร่าง"}
-            </span>
+            {/* สถานะบทเรียนแสดงเฉพาะผู้สอน/Admin (ผู้เรียนเห็นเฉพาะบทที่เผยแพร่อยู่แล้ว)
+                บทเรียนเก็บสถานะเป็น "active" หรือ "published" = เผยแพร่ และ "draft" = ฉบับร่าง (B-03) */}
+            {isOwnerOrAdmin && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  lesson?.status === "draft"
+                    ? "bg-gray-100 text-gray-600"
+                    : "bg-green-100 text-green-700"
+                }`}
+              >
+                {lesson?.status === "draft" ? "ฉบับร่าง" : "เผยแพร่แล้ว"}
+              </span>
+            )}
           </div>
           <h1 className="mt-2 text-2xl font-black text-gray-900 md:text-3xl">
             {lesson?.title}

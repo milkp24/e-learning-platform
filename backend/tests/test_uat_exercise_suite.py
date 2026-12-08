@@ -420,6 +420,9 @@ class TestUatExerciseSuite(unittest.TestCase):
         self.assertEqual(res1["percentage"], 100.0)
         self.assertTrue(res1["is_passed"])
         self.assertEqual(res1["xp_earned"], 50)  # Awarded 50 XP on attempt 1!
+        # หน้าทบทวนผลต้องได้คำตอบที่ส่งกลับมาแสดง (Bug: คำตอบ Fill Code ไม่แสดง)
+        self.assertEqual(res1["answers_data"]["activities"]["act-1"], '"Milk"')
+        self.assertEqual(sorted(res1["answers_data"]["checklists"]), ["chk-1", "chk-2"])
 
         # Verify XP awarded in user_xps
         user_xp = UserXP.query.filter_by(user_id=self.student1.user_id, source_type="exercise").first()
@@ -435,6 +438,7 @@ class TestUatExerciseSuite(unittest.TestCase):
         res_endpoint = self.client.get(f"/api/v1/exercises/{ex_id}/result", headers=self.std1_headers)
         self.assertEqual(res_endpoint.status_code, 200)
         self.assertEqual(res_endpoint.get_json()["result"]["score"], 100.0)
+        self.assertEqual(res_endpoint.get_json()["result"]["answers_data"]["activities"]["act-1"], '"Milk"')
 
         # Start Attempt 2 (Retake)
         start_res2 = self.client.post(f"/api/v1/exercises/{ex_id}/start", headers=self.std1_headers)

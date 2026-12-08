@@ -12,6 +12,8 @@ function ExerciseSettingsTab({
   setLessonId,
   exerciseType,
   setExerciseType,
+  mode = "assessment",
+  setMode,
   totalScore,
   setTotalScore,
   xpReward,
@@ -87,6 +89,28 @@ function ExerciseSettingsTab({
             <option value="challenge">Challenge (โจทย์ท้าทาย)</option>
             <option value="lab">Lab (ห้องทดลองเสมือน)</option>
           </select>
+        </div>
+
+        {/* Mode: Assessment / Practice */}
+        <div className="space-y-1.5">
+          <label htmlFor="exercise-mode" className="text-xs font-bold text-[#26332F]">
+            โหมดการทำ (Mode)
+          </label>
+          <select
+            id="exercise-mode"
+            value={mode}
+            onChange={(e) => setMode && setMode(e.target.value)}
+            aria-describedby="exercise-mode-help"
+            className="w-full rounded-xl border border-[#E5E9E7] bg-white px-4 py-2.5 text-xs sm:text-sm text-[#26332F] focus:border-[#ABD1C6] focus:outline-none"
+          >
+            <option value="assessment">Assessment (ประเมินผล: ส่งคำตอบแล้วจึงเห็นผล)</option>
+            <option value="practice">Practice (ฝึกหัด: ตรวจคำตอบระหว่างทำได้)</option>
+          </select>
+          <p id="exercise-mode-help" className="text-[11px] text-[#6B7773] leading-relaxed">
+            {mode === "practice"
+              ? "ผู้เรียนกดตรวจคำตอบกิจกรรมเติมโค้ดและดูคำใบ้ระหว่างทำได้ (บอกแค่ผ่าน/ไม่ผ่าน ไม่บอกเฉลย)"
+              : "ไม่มีปุ่มตรวจคำตอบและคำใบ้ระหว่างทำ คะแนน เฉลย และคำอธิบายแสดงหลังผู้เรียนส่งคำตอบประเมินผลเท่านั้น"}
+          </p>
         </div>
 
         {/* Total Score */}

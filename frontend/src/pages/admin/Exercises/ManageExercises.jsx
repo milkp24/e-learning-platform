@@ -25,6 +25,15 @@ import { notify } from "../../../store/useToastStore";
  * เชื่อมต่อกับ Backend RESTful API จริง (/api/v1/exercises)
  * Jade Design System (#ABD1C6, #26332F, #6B7773, #FAFAFA, #E5E9E7)
  */
+// สถานะคอร์สที่ไม่ใช่ "เผยแพร่แล้ว": ฉบับร่าง/รอตรวจ ผู้เรียนเข้าไม่ได้ / เก็บถาวร เข้าได้เฉพาะผู้เรียนเดิม
+const COURSE_STATUS_LABEL = {
+  draft: "คอร์สฉบับร่าง",
+  pending: "คอร์สรอตรวจสอบ",
+  archived: "คอร์สเก็บถาวร",
+};
+// ไม่มีข้อมูลสถานะคอร์ส (เช่น แบบฝึกหัดไม่ผูกบท) ถือว่าไม่ต้องเตือน
+const isCourseOpen = (ex) => !ex.course_status || ex.course_status === "active";
+
 function ManageExercises() {
   const navigate = useNavigate();
   // ผู้ดูแลอยู่ใต้ /admin ส่วนอาจารย์อยู่ใต้ /instructor
@@ -100,7 +109,9 @@ function ManageExercises() {
 
   // คำนวณ Metrics สถิติ
   const totalExercises = exercises.length;
+  // "พร้อมสำหรับผู้เรียน" นับเฉพาะแบบฝึกหัดที่เผยแพร่แล้ว และคอร์สเปิดอยู่ (คอร์สเก็บถาวร/ฉบับร่าง ผู้เรียนยังเข้าไม่ได้)
   const publishedCount = exercises.filter((e) => e.status === "published").length;
+  const learnerReadyCount = exercises.filter((e) => e.status === "published" && isCourseOpen(e)).length;
   const draftCount = exercises.filter((e) => e.status === "draft").length;
 
   return (
@@ -145,7 +156,11 @@ function ManageExercises() {
           <div className="mt-1 font-mono text-2xl font-black text-emerald-700">
             {publishedCount}
           </div>
-          <span className="text-[11px] text-[#6B7773]">พร้อมสำหรับผู้เรียน</span>
+          <span className="text-[11px] text-[#6B7773]">
+            {learnerReadyCount === publishedCount
+              ? "พร้อมสำหรับผู้เรียน"
+              : `พร้อมสำหรับผู้เรียน ${learnerReadyCount} (อีก ${publishedCount - learnerReadyCount} อยู่ในคอร์สที่ไม่ได้เปิดรับผู้เรียนใหม่)`}
+          </span>
         </div>
 
         <div className="rounded-2xl border border-[#E5E9E7] bg-white p-5 shadow-xs">
@@ -285,6 +300,11 @@ function ManageExercises() {
 
                   <td className="px-4 py-4 text-[11px]">
                     <div className="font-semibold text-[#26332F]">{ex.course_title || "-"}</div>
+                    {!isCourseOpen(ex) && (
+                      <span className="mt-0.5 inline-block rounded-full border border-gray-300 bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700">
+                        {COURSE_STATUS_LABEL[ex.course_status] || ex.course_status}
+                      </span>
+                    )}
                     <div className="text-[#6B7773]">
                       {ex.lesson_sequence_no ? `บทที่ ${ex.lesson_sequence_no}: ` : ""}
                       {ex.lesson_title || "-"}
@@ -323,6 +343,13 @@ function ManageExercises() {
                     >
                       {ex.status === "published" ? "เผยแพร่แล้ว" : ex.status === "draft" ? "ฉบับร่าง" : ex.status === "archived" ? "เก็บถาวร" : ex.status}
                     </span>
+                    {ex.status === "published" && !isCourseOpen(ex) && (
+                      <div className="mt-1 text-[10px] font-semibold text-amber-800">
+                        {ex.course_status === "archived"
+                          ? "เฉพาะผู้เรียนเดิมของคอร์ส (คอร์สเก็บถาวร)"
+                          : "ผู้เรียนยังเข้าไม่ได้ (คอร์สยังไม่เผยแพร่)"}
+                      </div>
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-right">

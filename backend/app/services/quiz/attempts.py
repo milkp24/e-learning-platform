@@ -26,6 +26,66 @@ from app.services.quiz.evaluation import (
     parse_matching_pair,
 )
 from app.services.quiz.timing import TIME_LIMIT_GRACE_SECONDS, check_quiz_attempt_time_limit, compute_time_difference_seconds
+from app.utils.shuffle import stable_shuffle
+
+
+def _ordering_answer_display(user_answer, options):
+    """คำตอบข้อเรียงลำดับเก็บเป็นรหัสตัวเลือก แปลงเป็นข้อความก่อนแสดงในเฉลย (B-04 ไม่แสดง UUID ให้ผู้ใช้)"""
+    if user_answer in (None, "", []):
+        return user_answer
+    items = user_answer
+    if isinstance(items, str):
+        try:
+            items = json.loads(items)
+        except (ValueError, TypeError):
+            items = [x.strip() for x in items.split(",") if x.strip()]
+    if not isinstance(items, list):
+        return user_answer
+    text_by_id = {str(o.option_id): (o.option_text or o.image_url or "") for o in options}
+    return [text_by_id.get(str(x), str(x)) for x in items]
+
+
+def correct_answer_display_for(q_obj, q_type, options):
+    """เฉลยในรูปที่แสดงให้ผู้ใช้อ่านได้ (ใช้ร่วมกันระหว่างหน้าเฉลยของผู้เรียนและหน้าผลการทดสอบของผู้สอน/ผู้ดูแล)"""
+    correct_answer_display = None
+    if q_type in ["multiple_choice", "true_false", "image_choice", "scenario"]:
+        correct_opts = [opt.option_text or opt.image_url for opt in options if opt.is_correct]
+        correct_answer_display = ", ".join(correct_opts) if correct_opts else None
+    elif q_type == "simulation":
+        corr_opts = [opt.option_text for opt in options if opt.is_correct]
+        if corr_opts:
+            try:
+                p = json.loads(corr_opts[0])
+                if "rule" in p:
+                    correct_answer_display = p["rule"]
+                elif "expected_output" in p:
+                    correct_answer_display = ", ".join(f"{k} -> {v}" for k, v in p["expected_output"].items())
+                else:
+                    correct_answer_display = corr_opts[0]
+            except Exception:
+                correct_answer_display = corr_opts[0]
+    elif q_type == "architecture_builder":
+        corr_opts = [opt.option_text for opt in options if opt.is_correct]
+        if corr_opts:
+            try:
+                p = json.loads(corr_opts[0])
+                conns = p.get("required_connections") or []
+                arrows = [f"{c[0]} -> {c[1]}" for c in conns]
+                correct_answer_display = arrows if arrows else str(corr_opts[0])
+            except Exception:
+                correct_answer_display = corr_opts[0]
+    elif q_type == "matching":
+        pairs = []
+        for opt in options:
+            p = parse_matching_pair(opt.option_text, opt.image_url)
+            if p:
+                pairs.append(f"{p[0]} -> {p[1]}")
+        correct_answer_display = pairs
+    elif q_type == "ordering":
+        correct_answer_display = [opt.option_text for opt in options]
+    elif q_type == "short_answer":
+        correct_answer_display = [opt.option_text for opt in options if opt.is_correct]
+    return correct_answer_display
 
 
 # =====================================================================
@@ -516,11 +576,15 @@ def submit_quiz_attempt(
 
                 if target_course_id:
                     from app.models.classroom import Chapter
+                    # นับเฉพาะบทที่ผู้เรียนเห็น (ไม่รวมฉบับร่าง) ให้ตรงกับลำดับการปลดล็อกและหน้าผลการเรียน
                     course_lessons = Lesson.query.filter(
-                        (Lesson.classroom_id == target_course_id) |
-                        (Lesson.chapter_id.in_(
-                            db.session.query(Chapter.chapter_id).filter_by(course_id=target_course_id)
-                        ))
+                        (
+                            (Lesson.classroom_id == target_course_id) |
+                            (Lesson.chapter_id.in_(
+                                db.session.query(Chapter.chapter_id).filter_by(course_id=target_course_id)
+                            ))
+                        ),
+                        Lesson.status != "draft",
                     ).all()
 
                     total_lessons = len(course_lessons)
@@ -649,7 +713,10 @@ def submit_quiz_attempt(
                 "video_url": getattr(q_obj, "video_url", None),
                 "code_snippet": getattr(q_obj, "code_snippet", None),
                 "code_language": getattr(q_obj, "code_language", None),
-                "user_answer": q_eval["user_answer"],
+                "user_answer": (
+                    _ordering_answer_display(q_eval["user_answer"], options)
+                    if q_type == "ordering" else q_eval["user_answer"]
+                ),
                 "correct_answer": correct_display,
                 "is_correct": q_eval["is_correct"],
                 "score": q_eval["score"],
@@ -895,7 +962,6 @@ def get_quiz_answer_review(
         user_answer_text = ans_obj.answer_text if ans_obj else None
         is_correct = bool(ans_obj.is_correct) if ans_obj else False
 
-        correct_answer_display = None
         q_type = (q_obj.question_type or "multiple_choice").lower()
 
         options = (
@@ -904,43 +970,7 @@ def get_quiz_answer_review(
             .all()
         )
 
-        if q_type in ["multiple_choice", "true_false", "image_choice", "scenario"]:
-            correct_opts = [opt.option_text or opt.image_url for opt in options if opt.is_correct]
-            correct_answer_display = ", ".join(correct_opts) if correct_opts else None
-        elif q_type == "simulation":
-            corr_opts = [opt.option_text for opt in options if opt.is_correct]
-            if corr_opts:
-                try:
-                    p = json.loads(corr_opts[0])
-                    if "rule" in p:
-                        correct_answer_display = p["rule"]
-                    elif "expected_output" in p:
-                        correct_answer_display = ", ".join(f"{k} -> {v}" for k, v in p["expected_output"].items())
-                    else:
-                        correct_answer_display = corr_opts[0]
-                except Exception:
-                    correct_answer_display = corr_opts[0]
-        elif q_type == "architecture_builder":
-            corr_opts = [opt.option_text for opt in options if opt.is_correct]
-            if corr_opts:
-                try:
-                    p = json.loads(corr_opts[0])
-                    conns = p.get("required_connections") or []
-                    arrows = [f"{c[0]} -> {c[1]}" for c in conns]
-                    correct_answer_display = arrows if arrows else str(corr_opts[0])
-                except Exception:
-                    correct_answer_display = corr_opts[0]
-        elif q_type == "matching":
-            pairs = []
-            for opt in options:
-                p = parse_matching_pair(opt.option_text, opt.image_url)
-                if p:
-                    pairs.append(f"{p[0]} -> {p[1]}")
-            correct_answer_display = pairs
-        elif q_type == "ordering":
-            correct_answer_display = [opt.option_text for opt in options]
-        elif q_type == "short_answer":
-            correct_answer_display = [opt.option_text for opt in options if opt.is_correct]
+        correct_answer_display = correct_answer_display_for(q_obj, q_type, options)
 
         reviews.append({
             "question_id": q_id_str,
@@ -952,7 +982,10 @@ def get_quiz_answer_review(
             "video_url": getattr(q_obj, "video_url", None),
             "code_snippet": getattr(q_obj, "code_snippet", None),
             "code_language": getattr(q_obj, "code_language", None),
-            "user_answer": user_answer_text,
+            "user_answer": (
+                _ordering_answer_display(user_answer_text, options)
+                if q_type == "ordering" else user_answer_text
+            ),
             "correct_answer": correct_answer_display,
             "is_correct": is_correct,
             "score": float(q_obj.points) if is_correct else 0.0,
@@ -1051,7 +1084,9 @@ def get_quiz_details_for_student(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tupl
             # ป้องกัน Information Leakage ใน Ordering:
             # 1. ห้ามใส่ `order_no` ใน Option เด็ดขาด
             # 2. นำ Option มาเรียงตามตัวอักษรของข้อความ เพื่อไม่ให้ส่งเฉลยในลำดับที่ถูกต้องไปให้ผู้เรียน
-            sorted_opts = sorted(raw_options, key=lambda o: (o.option_text or "").lower())
+            # 2. สลับลำดับแบบคงที่ต่อผู้เรียน และไม่ให้ตรงกับลำดับที่ถูก (B-02)
+            correct_order = sorted(raw_options, key=lambda o: (o.order_no or 0))
+            sorted_opts = stable_shuffle(correct_order, f"{user_id}:{q_obj.question_id}", avoid=correct_order)
             for opt in sorted_opts:
                 sanitized_options.append({
                     "option_id": str(opt.option_id),
@@ -1074,15 +1109,20 @@ def get_quiz_details_for_student(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tupl
                     "image_url": opt.image_url,
                 })
         else:
-            # Multiple Choice / Image Choice / Scenario: ส่ง order_no สำหรับ UI layout ได้ แต่ห้ามส่ง is_correct
+            # Multiple Choice / Image Choice / Scenario: ห้ามส่ง is_correct
+            # สลับตัวเลือกแบบคงที่ต่อผู้เรียน (B-01) ยกเว้นถูก/ผิด ที่คงลำดับ จริง → เท็จ ไว้ตามปกติ
             sorted_opts = sorted(raw_options, key=lambda o: o.order_no)
+            if q_type != "true_false":
+                sorted_opts = stable_shuffle(sorted_opts, f"{user_id}:{q_obj.question_id}")
             for opt in sorted_opts:
+                # ข้อเลือกรูป: ข้อความใต้รูปมักเป็นชื่อสิ่งที่ถาม (เช่น "Ultrasonic Sensor") ส่งไปจะเฉลยในตัว
+                # ระหว่างสอบจึงส่งเฉพาะรูป ข้อความยังแสดงในหน้าเฉลยหลังส่ง (B-19)
+                hide_text = q_type == "image_choice" and bool(opt.image_url)
                 sanitized_options.append({
                     "option_id": str(opt.option_id),
-                    "option_text": opt.option_text,
-                    "order_no": opt.order_no,
+                    "option_text": None if hide_text else opt.option_text,
                     "image_url": opt.image_url,
-                    # จงใจไม่ส่ง is_correct
+                    # จงใจไม่ส่ง is_correct และ order_no (ลำดับเดิมบอกเฉลยได้ เช่น seed IoT 101 ข้อถูกคือลำดับ 1 ทุกข้อ)
                 })
 
         q_item = {

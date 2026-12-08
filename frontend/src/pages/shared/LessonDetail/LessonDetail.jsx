@@ -505,6 +505,7 @@ function LessonDetail() {
           lessonId={lessonId}
           isCompleted={!lessonProgress.isTracked || lessonProgress.isCompleted}
           canManage={isOwnerOrAdmin}
+          contextLabel={[classroom?.title, lesson?.title].filter(Boolean).join(" / ")}
         />
       )}
 

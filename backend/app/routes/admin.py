@@ -151,6 +151,19 @@ def set_user_password(user_id):
         return jsonify({"error": e.error, "message": e.message}), e.status_code
 
 
+@admin_bp.route("/admin/users/<user_id>/access-expiry", methods=["PUT"])
+@roles_required("super_admin")
+def set_user_access_expiry(user_id):
+    """ข้อ 1.7 กำหนด/ยกเลิกวันหมดอายุสิทธิ์การใช้งาน (เฉพาะ Super Admin)"""
+    caller = get_current_user()
+    data = request.get_json(silent=True)
+    try:
+        res = UserService.set_user_access_expiry(user_id, caller, data, remote_addr=request.remote_addr)
+        return jsonify(res), 200
+    except UserServiceError as e:
+        return jsonify({"error": e.error, "message": e.message}), e.status_code
+
+
 # =====================================================================
 # 2. Staff Management Endpoints (Delegated to UserService)
 # =====================================================================

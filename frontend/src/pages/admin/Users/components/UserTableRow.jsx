@@ -1,4 +1,5 @@
-import { LuEye, LuKeyRound, LuPencil, LuShield, LuTrash2 } from "react-icons/lu";
+import { LuCalendarClock, LuEye, LuKeyRound, LuPencil, LuShield, LuTrash2 } from "react-icons/lu";
+import { daysLeft, formatExpiryDate } from "../../../../utils/accessExpiry";
 import { RowActionGroup, RowTextButton, RowIconButton } from "../../../../components/common/RowActions";
 
 function UserTableRow({
@@ -9,6 +10,7 @@ function UserTableRow({
   onOpenEditModal,
   onOpenDeleteModal,
   onOpenPasswordModal,
+  onOpenExpiryModal,
   canEditUser,
   canDeleteUser,
   currentUserId,
@@ -104,6 +106,16 @@ function UserTableRow({
           <option value="inactive">Inactive</option>
           <option value="suspended">Suspended</option>
         </select>
+        {/* ข้อ 1.7 อายุสิทธิ์การใช้งาน */}
+        {user.access_expires_at && (
+          <span
+            className={`mt-1 block text-[11px] font-semibold ${
+              user.access_expired ? "text-rose-700" : daysLeft(user.access_expires_at) <= 7 ? "text-amber-700" : "text-[#6B7773]"
+            }`}
+          >
+            {user.access_expired ? "หมดสิทธิ์แล้ว" : "ใช้ได้ถึง"} {formatExpiryDate(user.access_expires_at)}
+          </span>
+        )}
       </td>
 
       {/* Actions: [บทบาท] [ดู] [แก้ไข] [ลบ] รูปแบบเดียวกับทุกตารางในระบบ (RowActions) */}
@@ -142,6 +154,16 @@ function UserTableRow({
               onClick={() => onOpenPasswordModal(user)}
               disabled={isSelf}
               disabledReason="เปลี่ยนรหัสผ่านของตัวเองได้ที่หน้าโปรไฟล์"
+            />
+          )}
+          {/* ข้อ 1.7 กำหนดอายุสิทธิ์ เฉพาะ Super Admin (บัญชี Super Admin ไม่มีวันหมดอายุ) */}
+          {isSuperAdmin && onOpenExpiryModal && (
+            <RowIconButton
+              icon={LuCalendarClock}
+              label="อายุสิทธิ์การใช้งาน"
+              onClick={() => onOpenExpiryModal(user)}
+              disabled={isSelf || user.roles?.includes("super_admin")}
+              disabledReason="บัญชี Super Admin ไม่มีวันหมดอายุ"
             />
           )}
           {canDeleteUser && (

@@ -5,6 +5,7 @@ import { getNavSections } from "./sidebarMenuConfig";
 import SidebarHeader from "./SidebarHeader";
 import SidebarItem from "./SidebarItem";
 import SidebarUserFooter from "./SidebarUserFooter";
+import usePendingCourseReviews from "../../../features/courses/hooks/usePendingCourseReviews";
 
 /**
  * Shared Unified Sidebar Component (Single Source of Truth)
@@ -48,6 +49,10 @@ function Sidebar({
         ? "instructor"
         : "student"
       : "guest");
+
+  // ตัวเลขบนเมนู: คอร์สที่รอตรวจสอบ (ดึงเฉพาะ Admin/Super Admin, แสดงเมื่อมีสิทธิ์อนุมัติ)
+  const pendingReviews = usePendingCourseReviews(isAuthenticated && effectiveRole === "admin");
+  const badgeCounts = { pendingCourseReviews: pendingReviews.count };
 
   const displayName =
     user?.profile?.display_name || user?.email?.split("@")[0] || "ผู้ใช้งาน";
@@ -154,6 +159,7 @@ function Sidebar({
                       isActive={isItemActive}
                       onClick={handleLinkClick}
                       onLockedClick={handleLockedClick}
+                      badgeCount={item.badgeKey ? badgeCounts[item.badgeKey] || 0 : 0}
                     />
                   );
                 })}

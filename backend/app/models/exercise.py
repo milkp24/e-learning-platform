@@ -274,6 +274,15 @@ class Exercise(db.Model):
         nullable=False,
         default="practice"
     )
+    # โหมดการทำ (แยกจากประเภท):
+    # - assessment: ส่งคำตอบเพื่อประเมินผลโดยตรง ไม่มีปุ่มตรวจคำตอบ/คำใบ้ระหว่างทำ เห็นผล เฉลย คำอธิบายหลังส่งเท่านั้น
+    # - practice:   ตรวจคำตอบทีละข้อระหว่างทำได้ (บอกแค่ผ่าน/ไม่ผ่าน) และดูคำใบ้ได้
+    mode = db.Column(
+        db.String(20),
+        nullable=False,
+        default="assessment",
+        server_default="assessment"
+    )
     total_score = db.Column(
         db.Numeric(5, 2),
         nullable=False,
@@ -337,6 +346,7 @@ class Exercise(db.Model):
             "title": self.title,
             "instructions": self.instructions,
             "exercise_type": self.exercise_type,
+            "mode": self.mode or "assessment",
             "total_score": float(self.total_score) if self.total_score is not None else 100.0,
             "xp_reward": self.xp_reward if self.xp_reward is not None else 50,
             "time_limit": self.time_limit if self.time_limit is not None else 0,

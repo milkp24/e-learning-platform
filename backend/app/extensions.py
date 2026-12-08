@@ -65,7 +65,8 @@ def check_if_token_revoked(jwt_header, jwt_payload: dict) -> bool:
         except Exception:
             db.session.rollback()
             return True
-        if user is None or user.status != "active":
+        # ข้อ 1.7: สิทธิ์หมดอายุแล้ว Token เดิมใช้ต่อไม่ได้
+        if user is None or not user.can_sign_in():
             return True
         # ข้อ 8: Token ที่ออกก่อนการยกเลิก Session ทั้งหมดของบัญชีนี้ ใช้ไม่ได้
         revoked_at = getattr(user, "sessions_revoked_at", None)

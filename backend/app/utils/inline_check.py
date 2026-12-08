@@ -189,10 +189,19 @@ def _normalize_answer_text(text) -> str:
     return " ".join(str(text).split()).casefold()
 
 
+def _hide_solution_if_wrong(result: dict) -> dict:
+    """ตอบผิด: ไม่ส่งเฉลย คำใบ้ หรือคำอธิบายกลับไป เพื่อไม่ให้ผู้เรียนอนุมานคำตอบแล้วกดตอบใหม่
+    (บอกแค่ว่ายังไม่ผ่าน) ตอบถูกแล้วจึงเห็นคำอธิบายได้"""
+    if not result["is_correct"]:
+        result.update({"feedback": "", "explanation": "", "correct_option_id": None, "accepted_answers": None})
+    return result
+
+
 def evaluate_check_answer(raw_content, answer: dict | None) -> tuple[dict | None, str]:
     """ตรวจคำตอบคำถามแทรก คืน (ผลตรวจ, ข้อความ error)
     ผลตรวจ: is_correct, selected_option_id, answer_text, feedback (ของตัวเลือกที่เลือก),
-            explanation, correct_option_id / accepted_answers (เฉลยหลังตอบ)
+            explanation, correct_option_id / accepted_answers
+    ตอบผิดจะไม่มี feedback / explanation / เฉลย (ดู _hide_solution_if_wrong)
     """
     data = load_check(raw_content)
     if data is None:
@@ -211,7 +220,7 @@ def evaluate_check_answer(raw_content, answer: dict | None) -> tuple[dict | None
         accepted = data.get("accepted_answers") or []
         given = _normalize_answer_text(answer_text)
         is_correct = any(given == _normalize_answer_text(a) for a in accepted)
-        return {
+        return _hide_solution_if_wrong({
             "is_correct": is_correct,
             "selected_option_id": None,
             "answer_text": answer_text,
@@ -219,7 +228,7 @@ def evaluate_check_answer(raw_content, answer: dict | None) -> tuple[dict | None
             "explanation": explanation,
             "correct_option_id": None,
             "accepted_answers": accepted,
-        }, ""
+        }), ""
 
     option_id = answer.get("option_id")
     if not option_id:
@@ -229,7 +238,7 @@ def evaluate_check_answer(raw_content, answer: dict | None) -> tuple[dict | None
     if not selected:
         return None, "ตัวเลือกที่ส่งมาไม่อยู่ในคำถามนี้"
     correct = next((o for o in options if o.get("is_correct")), None)
-    return {
+    return _hide_solution_if_wrong({
         "is_correct": bool(selected.get("is_correct")),
         "selected_option_id": str(selected.get("id")),
         "answer_text": selected.get("text", ""),
@@ -237,4 +246,4 @@ def evaluate_check_answer(raw_content, answer: dict | None) -> tuple[dict | None
         "explanation": explanation,
         "correct_option_id": str(correct.get("id")) if correct else None,
         "accepted_answers": None,
-    }, ""
+    }), ""

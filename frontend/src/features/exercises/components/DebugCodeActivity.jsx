@@ -13,6 +13,8 @@ function DebugCodeActivity({
   onChange,
   disabled = false,
   feedback = null,
+  // คำใบ้: แสดงเฉพาะโหมดฝึกหัด (โหมดประเมินผลไม่มีคำใบ้ระหว่างทำ)
+  allowHint = true,
 }) {
   const [showHint, setShowHint] = useState(false);
 
@@ -135,7 +137,7 @@ function DebugCodeActivity({
       </div>
 
       {/* Hint Toggle */}
-      {hint && (
+      {hint && allowHint && !feedback && (
         <div className="pt-1">
           <button
             type="button"
@@ -151,6 +153,18 @@ function DebugCodeActivity({
               {hint}
             </div>
           )}
+        </div>
+      )}
+
+      {/* เฉลย: แสดงหลังส่งประเมินผลเท่านั้น */}
+      {feedback && feedback.correct_answer && (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-bold text-emerald-800">เฉลย (โค้ดที่ถูกต้อง):</span>
+          <div className="overflow-x-auto rounded-xl border border-emerald-300 bg-[#1E1E1E] p-4 text-gray-100 font-mono text-xs leading-relaxed">
+            <pre>
+              <code>{String(feedback.correct_answer)}</code>
+            </pre>
+          </div>
         </div>
       )}
 

@@ -553,6 +553,7 @@ Authorization: Bearer <access_token>
 * `GET /api/v1/admin/users/<user_id>`: ดูข้อมูลเชิงลึกของผู้ใช้
 * `PATCH /api/v1/admin/users/<user_id>`: อัปเดตข้อมูลบัญชีและโปรไฟล์
 * `PUT /api/v1/admin/users/<user_id>/roles`: อัปเดตชุดบทบาทของผู้ใช้
+* `PUT /api/v1/admin/users/<user_id>/access-expiry`: (Super Admin) กำหนดวันหมดอายุสิทธิ์การใช้งาน ข้อ 1.7 body `{"expires_at": "YYYY-MM-DD"}` = ใช้ได้ถึง 23:59 น. เวลาไทย, `null` = ไม่มีวันหมดอายุ · เลยวันแล้ว Login ได้ 403 `code: ACCESS_EXPIRED` และ Token เดิมใช้ต่อไม่ได้ · บันทึก Audit Log `USER_ACCESS_EXPIRY_CHANGED`
 * `PUT /api/v1/admin/users/<user_id>/status`: ระงับหรือเปิดใช้งานบัญชี (`active` / `suspended`)
 * `DELETE /api/v1/admin/users/<user_id>`: ลบบัญชีผู้ใช้
 

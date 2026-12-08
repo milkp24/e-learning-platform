@@ -62,12 +62,6 @@ function StudentHome() {
   const displayName =
     user?.profile?.display_name || user?.email?.split("@")[0] || "ผู้เรียน";
 
-  const toggleDailyQuest = (id) => {
-    setDailyQuests((prev) =>
-      prev.map((q) => (q.id === id ? { ...q, completed: !q.completed } : q))
-    );
-  };
-
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* 1. ส่วนต้อนรับผู้เรียน Welcome Section */}
@@ -85,11 +79,8 @@ function StudentHome() {
       {/* 3. ส่วน Learning Flow เส้นทางการเรียนรู้ */}
       <LearningFlowSection />
 
-      {/* 4. ส่วน Daily Quests ตัวอย่าง */}
-      <DailyQuestsSection
-        dailyQuests={dailyQuests}
-        onToggleQuest={toggleDailyQuest}
-      />
+      {/* 4. ภารกิจท้ายบทจากคอร์สที่ลงทะเบียน (สถานะจริงจากการส่งแบบฝึกหัด) */}
+      <DailyQuestsSection dailyQuests={dailyQuests} />
     </div>
   );
 }

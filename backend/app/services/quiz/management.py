@@ -179,6 +179,19 @@ def _lesson_lock_state(quiz: Quiz, user: User) -> bool:
     return not unlocked
 
 
+def _hidden_from_learner(quiz: Quiz, questions_count: int, user: User) -> bool:
+    """
+    แบบทดสอบที่ยังไม่พร้อมให้ผู้เรียนเห็น: ผูกกับบทฉบับร่าง หรือยังไม่มีคำถาม
+    (Quiz ยังไม่มีสถานะฉบับร่าง/เผยแพร่ของตัวเอง) ผู้ที่จัดการคอร์สได้ยังเห็นทั้งหมด
+    """
+    from app.services.classroom_service import ClassroomService
+    if quiz.course and ClassroomService.can_manage_classroom(quiz.course, user):
+        return False
+    if quiz.lesson and quiz.lesson.status == "draft":
+        return True
+    return questions_count == 0
+
+
 def list_quizzes_service(
     user: User,
     course_id: uuid.UUID | None = None,
@@ -200,7 +213,10 @@ def list_quizzes_service(
             taught_ids = [c.classroom_id for c in taught_courses]
             query = query.filter(Quiz.course_id.in_(taught_ids))
         else:
-            enrolled = ClassroomMember.query.filter_by(user_id=user.user_id).all()
+            enrolled = ClassroomMember.query.filter(
+                ClassroomMember.user_id == user.user_id,
+                ClassroomMember.status != "cancelled",
+            ).all()
             enrolled_ids = [cm.classroom_id for cm in enrolled]
             query = query.filter(Quiz.course_id.in_(enrolled_ids))
 
@@ -212,8 +228,11 @@ def list_quizzes_service(
         stats = quiz_stats_map([q.quiz_id for q in quizzes])
     results = []
     for q in quizzes:
+        questions_count = q.quiz_questions.count()
+        if _hidden_from_learner(q, questions_count, user):
+            continue
         d = q.to_dict(include_condition=True)
-        d["questions_count"] = q.quiz_questions.count()
+        d["questions_count"] = questions_count
         d["course_title"] = q.course.title if q.course else "คอร์สเรียนทั่วไป"
         d["lesson_title"] = q.lesson.title if q.lesson else None
         if is_staff:
@@ -239,8 +258,11 @@ def list_classroom_quizzes_service(
     quizzes = Quiz.query.filter_by(course_id=classroom_id).order_by(Quiz.created_at.desc()).all()
     results = []
     for q in quizzes:
+        questions_count = q.quiz_questions.count()
+        if _hidden_from_learner(q, questions_count, user):
+            continue
         d = q.to_dict(include_condition=True)
-        d["questions_count"] = q.quiz_questions.count()
+        d["questions_count"] = questions_count
         d["course_title"] = classroom.title
         d["lesson_title"] = q.lesson.title if q.lesson else None
         d["lesson_sequence_no"] = q.lesson.sequence_no if q.lesson else None

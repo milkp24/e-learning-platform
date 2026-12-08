@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LuBot,
   LuFlame,
@@ -15,6 +16,7 @@ import Dropdown from "../../../components/common/Dropdown";
 import HamburgerButton from "../../../components/layout/HamburgerButton";
 import UserAvatar from "../../../components/common/UserAvatar";
 import { getHeaderName } from "../../../utils/userDisplay";
+import classroomService from "../../../services/classroomService";
 
 // ======================================================
 // StudentHeader Component (แถบนำทางส่วนบนสำหรับผู้เรียน)
@@ -27,6 +29,27 @@ import { getHeaderName } from "../../../utils/userDisplay";
 function StudentHeader({ onOpenSidebar }) {
   const { user, logout, hasRole, isSuperAdmin } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  // XP และ Streak จริงจาก /student/dashboard (B-05 เดิมเป็นค่าคงที่)
+  // โหลดใหม่ทุกครั้งที่เปลี่ยนหน้า เพื่อให้ XP อัปเดตหลังส่งแบบฝึกหัด
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    classroomService
+      .getStudentDashboard()
+      .then((data) => {
+        if (cancelled) return;
+        const g = data?.gamification || {};
+        setStats({ xp: g.current_xp ?? 0, streak: g.streak?.current_streak ?? 0 });
+      })
+      .catch(() => {
+        if (!cancelled) setStats(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -84,13 +107,13 @@ function StudentHeader({ onOpenSidebar }) {
           {/* Streak Indicator */}
           <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 shrink-0">
             <LuFlame className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            <span>Streak: 3 วัน</span>
+            <span>Streak: {stats ? `${stats.streak} วัน` : "—"}</span>
           </div>
 
           {/* XP Indicator */}
           <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-[#ABD1C6] bg-[#ABD1C6]/20 px-2.5 py-1.5 text-xs font-black text-[#004643] shrink-0">
             <LuZap className="h-4 w-4 text-[#004643]" aria-hidden="true" />
-            <span>120 XP</span>
+            <span>{stats ? `${stats.xp.toLocaleString()} XP` : "— XP"}</span>
           </div>
 
           {/* User Profile Dropdown */}

@@ -316,6 +316,8 @@ export const getAdminMenu = ({ isSuperAdmin = false } = {}) => {
           path: "/classrooms?view=pending",
           icon: LuClipboardCheck,
           type: "link",
+          // ตัวเลขคอร์สที่รอตรวจสอบ (Sidebar ใส่ค่าให้จาก usePendingCourseReviews)
+          badgeKey: "pendingCourseReviews",
         },
       ],
     },

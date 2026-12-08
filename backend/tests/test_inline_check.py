@@ -178,13 +178,28 @@ class TestInlineCheckFlow(unittest.TestCase):
         self.assertTrue(mcq["options"][0]["is_correct"])
         self.assertEqual(mcq["explanation"], MCQ["explanation"])
 
-    def test_wrong_answer_gives_feedback_and_correct_option(self):
+    def test_wrong_answer_hides_solution_and_hints(self):
+        # ตอบผิด: บอกแค่ว่ายังไม่ผ่าน ไม่ส่งเฉลย คำใบ้รายตัวเลือก หรือคำอธิบาย
         res = self._answer(self.mcq, {"option_id": "b"})
         self.assertEqual(res.status_code, 200, res.get_json())
         result = res.get_json()["result"]
         self.assertFalse(result["is_correct"])
-        self.assertEqual(result["correct_option_id"], "a")
-        self.assertEqual(result["feedback"], "Actuator สั่งงาน ไม่ได้วัดค่า")
+        self.assertIsNone(result["correct_option_id"])
+        self.assertEqual(result["feedback"], "")
+        self.assertEqual(result["explanation"], "")
+
+    def test_wrong_short_answer_hides_accepted_answers(self):
+        res = self._answer(self.short, {"text_answer": "HTTP"})
+        result = res.get_json()["result"]
+        self.assertFalse(result["is_correct"])
+        self.assertIsNone(result["accepted_answers"])
+        self.assertEqual(result["explanation"], "")
+        self.assertNotIn("MQTT", json.dumps(result, ensure_ascii=False))
+
+    def test_correct_answer_shows_explanation(self):
+        res = self._answer(self.mcq, {"option_id": "a"})
+        result = res.get_json()["result"]
+        self.assertTrue(result["is_correct"])
         self.assertEqual(result["explanation"], MCQ["explanation"])
 
     def test_retry_keeps_first_result(self):

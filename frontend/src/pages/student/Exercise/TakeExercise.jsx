@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   LuBookOpen,
@@ -45,6 +45,17 @@ function TakeExercise() {
   const [answers, setAnswers] = useState({});
   // checkedChecklists: Array of checklist id strings
   const [checkedChecklists, setCheckedChecklists] = useState([]);
+  // ผลการกด "ตรวจคำตอบ" ของกิจกรรม Fill Code: { [activity_id]: { is_correct, answer } }
+  const [checkResults, setCheckResults] = useState({});
+  const [checkingId, setCheckingId] = useState(null);
+  const [checkErrors, setCheckErrors] = useState({});
+  // คำตอบล่าสุด (ใช้เทียบตอนผลตรวจกลับมา ว่ายังเป็นคำตอบเดียวกับที่ส่งไปตรวจหรือไม่)
+  const answersRef = useRef({});
+  answersRef.current = answers;
+  // กันส่งซ้ำ: state submitting อัปเดตไม่ทันเมื่อกดรัว ๆ หรือหมดเวลาส่งอัตโนมัติพร้อมกดเอง
+  const submittingRef = useRef(false);
+  // โหมดฝึกหัดเท่านั้นที่ตรวจคำตอบ/ดูคำใบ้ระหว่างทำได้ ไม่ระบุโหมด = ประเมินผล (Backend ใช้กติกาเดียวกัน)
+  const isPractice = exercise?.mode === "practice";
 
   // State ผลการส่งและสิทธิ์
   const [result, setResult] = useState(null);
@@ -163,6 +174,39 @@ function TakeExercise() {
       ...prev,
       [activityId]: value,
     }));
+    // แก้คำตอบแล้ว ผลตรวจเดิมไม่ตรงกับคำตอบใหม่ จึงซ่อนไว้จนกว่าจะกดตรวจอีกครั้ง
+    setCheckResults((prev) => {
+      if (!prev[activityId]) return prev;
+      const next = { ...prev };
+      delete next[activityId];
+      return next;
+    });
+    setCheckErrors((prev) => (prev[activityId] ? { ...prev, [activityId]: null } : prev));
+  };
+
+  // ตรวจคำตอบ Fill Code ทีละข้อ (Backend ตรวจกับเฉลยจริงและบันทึกคำตอบลงเซสชัน) แสดงผลทันทีไม่โหลดหน้าใหม่
+  const handleCheckAnswer = async (activityId) => {
+    if (!isPractice) return; // โหมดประเมินผลไม่มีการตรวจคำตอบก่อนส่ง
+    const value = answers[activityId];
+    if (!value || !String(value).trim()) {
+      setCheckErrors((prev) => ({ ...prev, [activityId]: "กรุณากรอกคำตอบก่อนกดตรวจคำตอบ" }));
+      return;
+    }
+    setCheckingId(activityId);
+    setCheckErrors((prev) => ({ ...prev, [activityId]: null }));
+    try {
+      const res = await exerciseService.checkActivityAnswer(exerciseId, activityId, value);
+      // ถ้าผู้เรียนแก้คำตอบระหว่างรอผล ผลนี้เป็นของคำตอบเก่า จึงไม่แสดง (กันเข้าใจผิดว่าเป็นผลของคำตอบใหม่)
+      if (String(answersRef.current[activityId] ?? "") !== String(value)) return;
+      setCheckResults((prev) => ({ ...prev, [activityId]: { is_correct: Boolean(res.is_correct), answer: res.answer } }));
+    } catch (err) {
+      setCheckErrors((prev) => ({
+        ...prev,
+        [activityId]: err.response?.data?.message || "ตรวจคำตอบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+      }));
+    } finally {
+      setCheckingId(null);
+    }
   };
 
   // จัดการการ Check/Uncheck ของ Checklist
@@ -179,7 +223,8 @@ function TakeExercise() {
 
   // ส่งแบบฝึกหัดไปยัง Backend
   const handleSubmitAttempt = async () => {
-    if (submitting || !attempt) return;
+    if (submittingRef.current || submitting || !attempt) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setShowConfirmSubmit(false);
 
@@ -206,6 +251,7 @@ function TakeExercise() {
       setError(msg);
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 
@@ -217,17 +263,22 @@ function TakeExercise() {
     setHasStarted(false);
     setAnswers({});
     setCheckedChecklists([]);
+    setCheckResults({});
+    setCheckErrors({});
     loadExerciseData();
   };
 
   // ย้อนกลับไปยังบทเรียนหรือหน้าก่อนหน้า
+  // เดิมใช้ navigate(-1) เมื่อไม่มี classroomId ใน URL ซึ่งไม่ทำงานถ้าเปิดหน้าจากลิงก์ตรง/แท็บใหม่
+  // ตอนนี้ใช้ course_id ที่ Backend ส่งมาด้วย แล้วพาไปหน้าบทเรียนโดยตรงเสมอ
   const handleBack = () => {
-    if (exercise?.lesson_id && classroomId) {
-      navigate(`/classrooms/${classroomId}/lessons/${exercise.lesson_id}`);
-    } else if (exercise?.lesson_id) {
+    const courseId = classroomId || exercise?.course_id;
+    if (exercise?.lesson_id && courseId) {
+      navigate(`/classrooms/${courseId}/lessons/${exercise.lesson_id}`);
+    } else if (courseId) {
+      navigate(`/classrooms/${courseId}`);
+    } else if (window.history.state?.idx > 0) {
       navigate(-1);
-    } else if (classroomId) {
-      navigate(`/classrooms/${classroomId}`);
     } else {
       navigate("/classrooms");
     }
@@ -272,6 +323,10 @@ function TakeExercise() {
   if (isSubmitted && result) {
     const feedbackMap = result.activity_feedback || result.feedback_data?.activity_feedback || {};
     const checklistScoreMap = result.checklist_scores || result.feedback_data?.checklist_scores || {};
+    // คำตอบที่แสดงในหน้าทบทวน: ใช้คำตอบที่ Backend บันทึกไว้ (answers_data) เป็นหลัก
+    // เพราะกรณีทำครบจำนวนครั้ง/เปิดหน้าใหม่ ระบบโหลดผลจากเซิร์ฟเวอร์และ state คำตอบในหน้าว่าง
+    const reviewAnswers = result.answers_data?.activities || answers;
+    const reviewChecked = result.answers_data?.checklists || checkedChecklists;
 
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
@@ -302,7 +357,7 @@ function TakeExercise() {
                   <FillCodeActivity
                     key={act.id}
                     activity={act}
-                    value={answers[act.id]}
+                    value={reviewAnswers[act.id]}
                     disabled={true}
                     feedback={actFeedback}
                   />
@@ -313,7 +368,7 @@ function TakeExercise() {
                   <DebugCodeActivity
                     key={act.id}
                     activity={act}
-                    value={answers[act.id]}
+                    value={reviewAnswers[act.id]}
                     disabled={true}
                     feedback={actFeedback}
                   />
@@ -324,7 +379,7 @@ function TakeExercise() {
                   <MissionActivity
                     key={act.id}
                     activity={act}
-                    value={answers[act.id]}
+                    value={reviewAnswers[act.id]}
                     disabled={true}
                     feedback={actFeedback}
                   />
@@ -335,7 +390,7 @@ function TakeExercise() {
                   <MatchOrderActivity
                     key={act.id}
                     activity={act}
-                    value={answers[act.id]}
+                    value={reviewAnswers[act.id]}
                     disabled={true}
                     feedback={actFeedback}
                   />
@@ -348,7 +403,7 @@ function TakeExercise() {
             {(exercise?.checklists_data || []).length > 0 && (
               <ChecklistSection
                 checklists={exercise.checklists_data}
-                checkedIds={checkedChecklists}
+                checkedIds={reviewChecked}
                 disabled={true}
                 feedbackScores={checklistScoreMap}
               />
@@ -390,7 +445,13 @@ function TakeExercise() {
               <span className="rounded-full border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-1 text-xs font-bold text-[#6B7773]">
                 เกณฑ์ผ่าน 50%
               </span>
+              <ModeBadge isPractice={isPractice} />
             </div>
+            <p className="text-xs text-[#6B7773]">
+              {isPractice
+                ? "โหมดฝึกหัด: ตรวจคำตอบกิจกรรมเติมโค้ดระหว่างทำได้ ส่วนคะแนน เฉลย และคำอธิบายจะแสดงหลังส่งคำตอบประเมินผล"
+                : "โหมดประเมินผล: ไม่มีการตรวจคำตอบระหว่างทำ คะแนน เฉลย และคำอธิบายจะแสดงหลังส่งคำตอบประเมินผลเท่านั้น"}
+            </p>
             <h1 className="text-2xl sm:text-3xl font-black text-[#26332F]">
               {exercise?.title}
             </h1>
@@ -417,7 +478,7 @@ function TakeExercise() {
                 <LuAward className="h-4 w-4" />
                 <span>+{xpReward}</span>
               </div>
-              <span className="text-[10px] text-[#6B7773]">Single-time</span>
+              <span className="text-[10px] text-[#6B7773]">ได้ครั้งแรกครั้งเดียว</span>
             </div>
 
             <div className="rounded-2xl border border-[#E5E9E7] bg-[#FAFAFA] p-3 text-center">
@@ -426,7 +487,7 @@ function TakeExercise() {
                 <LuClock className="h-4 w-4 text-[#004643]" />
                 <span>{timeLimit > 0 ? `${timeLimit} นาที` : "ไม่จำกัด"}</span>
               </div>
-              <span className="text-[10px] text-[#6B7773]">Server-verified</span>
+              <span className="text-[10px] text-[#6B7773]">จับเวลาโดยระบบ</span>
             </div>
 
             <div className="rounded-2xl border border-[#E5E9E7] bg-[#FAFAFA] p-3 text-center">
@@ -491,8 +552,9 @@ function TakeExercise() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           {/* Left: Title & Attempts */}
           <div className="min-w-0">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B7773]">
+            <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#6B7773]">
               แบบฝึกหัดเชิงโต้ตอบ
+              <ModeBadge isPractice={isPractice} />
             </span>
             <h2 className="text-base sm:text-lg font-bold text-[#26332F] truncate">
               {exercise?.title}
@@ -535,7 +597,7 @@ function TakeExercise() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#ABD1C6] px-4 py-2 text-xs sm:text-sm font-bold text-[#26332F] hover:bg-[#9cc4b9] transition cursor-pointer shadow-2xs disabled:opacity-60"
             >
               <LuSend className="h-3.5 w-3.5" />
-              <span>{submitting ? "กำลังส่ง..." : "ส่งคำตอบ"}</span>
+              <span>{submitting ? "กำลังส่ง..." : "ส่งคำตอบประเมินผล"}</span>
             </button>
           </div>
         </div>
@@ -571,6 +633,12 @@ function TakeExercise() {
                       value={answers[act.id]}
                       onChange={handleAnswerChange}
                       disabled={submitting}
+                      allowHint={isPractice}
+                      // โหมดประเมินผล: ไม่ส่ง onCheck = ไม่มีปุ่มตรวจคำตอบและไม่มีกรอบผลตรวจ
+                      onCheck={isPractice ? handleCheckAnswer : null}
+                      checking={isPractice && checkingId === act.id}
+                      checkResult={isPractice ? checkResults[act.id] || null : null}
+                      checkError={isPractice ? checkErrors[act.id] || null : null}
                     />
                   );
                 }
@@ -582,6 +650,7 @@ function TakeExercise() {
                       value={answers[act.id]}
                       onChange={handleAnswerChange}
                       disabled={submitting}
+                      allowHint={isPractice}
                     />
                   );
                 }
@@ -626,7 +695,9 @@ function TakeExercise() {
         {/* Bottom Submit Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-[#E5E9E7] bg-white p-5 shadow-xs">
           <div className="text-xs text-[#6B7773] text-center sm:text-left">
-            ตรวจสอบความถูกต้องของคำตอบและรายการ Checklist ก่อนกดส่งแบบฝึกหัด
+            {isPractice
+              ? "ตรวจสอบคำตอบและรายการ Checklist ก่อนกดส่งคำตอบประเมินผล"
+              : "ทบทวนคำตอบและรายการ Checklist ให้เรียบร้อย ผลคะแนน เฉลย และคำอธิบายจะแสดงหลังกดส่งคำตอบประเมินผล"}
           </div>
           <button
             type="button"
@@ -646,11 +717,24 @@ function TakeExercise() {
         onClose={() => setShowConfirmSubmit(false)}
         onConfirm={handleSubmitAttempt}
         title="ยืนยันการส่งแบบฝึกหัด"
-        message="คุณต้องการส่งแบบฝึกหัดเพื่อประเมินคะแนนทันทีหรือไม่? ระบบจะคำนวณคะแนนตามเกณฑ์และบันทึกความคืบหน้าของคุณ"
+        message="คุณต้องการส่งแบบฝึกหัดเพื่อประเมินคะแนนทันทีหรือไม่? ระบบจะคำนวณคะแนนจากคำตอบล่าสุดของคุณ และส่งแล้วจะแก้ไขคำตอบในครั้งนี้ไม่ได้"
         confirmText="ยืนยันการส่ง"
         cancelText="กลับไปตรวจสอบ"
       />
     </div>
+  );
+}
+
+// ป้ายบอกโหมดการทำแบบฝึกหัด
+function ModeBadge({ isPractice }) {
+  return isPractice ? (
+    <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold normal-case tracking-normal text-sky-800">
+      โหมดฝึกหัด
+    </span>
+  ) : (
+    <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold normal-case tracking-normal text-violet-800">
+      โหมดประเมินผล
+    </span>
   );
 }
 

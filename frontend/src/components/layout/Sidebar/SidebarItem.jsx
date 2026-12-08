@@ -14,6 +14,7 @@ function SidebarItem({
   isActive = false,
   onClick,
   onLockedClick,
+  badgeCount = 0,
 }) {
   const ItemIcon = item.icon;
 
@@ -77,7 +78,15 @@ function SidebarItem({
       }`}
     >
       {ItemIcon && <ItemIcon className="w-5 h-5 shrink-0" aria-hidden="true" />}
-      <span>{item.label}</span>
+      <span className="flex-1">{item.label}</span>
+      {badgeCount > 0 && (
+        <span
+          className="ml-auto inline-flex min-w-[1.375rem] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white"
+          aria-label={`${badgeCount} รายการรอดำเนินการ`}
+        >
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      )}
     </Link>
   );
 }

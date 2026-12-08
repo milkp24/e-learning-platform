@@ -103,6 +103,27 @@ function MatchOrderActivity({ activity, value, onChange, disabled = false, feedb
             <p className="font-bold">
               {feedback.is_correct ? "ถูกต้องทั้งหมด" : "ยังไม่ถูกทั้งหมด"} ได้ {feedback.score} / {feedback.max_score} คะแนน
             </p>
+            {/* เฉลย: แสดงหลังส่งประเมินผลเท่านั้น */}
+            {Array.isArray(feedback.correct_answer) && feedback.correct_answer.length > 0 && (
+              <div className="mt-2 text-xs text-[#26332F]">
+                <span className="block font-bold text-emerald-800">เฉลย:</span>
+                {isMatching ? (
+                  <ul className="mt-1 space-y-0.5">
+                    {feedback.correct_answer.map((p) => (
+                      <li key={`${p.left}-${p.right}`}>
+                        {p.left} → <span className="font-semibold">{p.right}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                    {feedback.correct_answer.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
             {feedback.explanation && (
               <p className="mt-1 flex items-start gap-1 text-xs">
                 <LuInfo className="h-3.5 w-3.5 mt-0.5 shrink-0" />

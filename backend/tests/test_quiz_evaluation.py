@@ -693,9 +693,15 @@ class TestQuizEvaluationSuite(unittest.TestCase):
                 for opt in q["options"]:
                     self.assertNotIn("order_no", opt)
                     self.assertNotIn("is_correct", opt)
-                # Option texts should be sorted alphabetically, not matching the answer order
-                texts = [opt["option_text"] for opt in q["options"]]
-                self.assertEqual(texts, sorted(texts, key=lambda s: s.lower()))
+                # ลำดับที่ส่งให้ผู้เรียนต้องไม่ตรงกับเฉลย (B-02) และคงที่เมื่อโหลดใหม่
+                ids = [opt["option_id"] for opt in q["options"]]
+                q_db = db.session.get(Question, uuid.UUID(q["question_id"]))
+                correct = [str(o.option_id) for o in sorted(q_db.options, key=lambda o: o.order_no or 0)]
+                if len(correct) > 1:
+                    self.assertNotEqual(ids, correct)
+                again = self.client.get(f"/api/v1/quizzes/{self.quiz.quiz_id}", headers=self.student1_headers).get_json()
+                same_q = next(x for x in again["questions"] if x["question_id"] == q["question_id"])
+                self.assertEqual(ids, [o["option_id"] for o in same_q["options"]])
 
             elif q["question_type"] == "matching":
                 # Matching should return left_items and right_items

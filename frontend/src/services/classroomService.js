@@ -1,4 +1,5 @@
 import api from "./api";
+import { notifyCourseReviewsChanged } from "../features/courses/hooks/usePendingCourseReviews";
 
 // ======================================================
 // Classroom Service (บริการจัดการคอร์สเรียน บทเรียน ตอนย่อย และเนื้อหา)
@@ -155,12 +156,14 @@ export const classroomService = {
   // ผลลัพธ์ขึ้นกับสิทธิ์: ขอ "active" แต่ไม่มีสิทธิ์ courses.publish → กลายเป็นรอตรวจสอบ
   async changeClassroomStatus(classroomId, status) {
     const response = await api.post(`/classrooms/${classroomId}/status`, { status });
+    notifyCourseReviewsChanged();
     return response.data;
   },
 
   // อนุมัติ / ไม่อนุมัติคอร์สที่รอตรวจสอบ (POST /api/v1/classrooms/:id/review)
   async reviewClassroom(classroomId, approve, note = "") {
     const response = await api.post(`/classrooms/${classroomId}/review`, { approve, note });
+    notifyCourseReviewsChanged();
     return response.data;
   },
 

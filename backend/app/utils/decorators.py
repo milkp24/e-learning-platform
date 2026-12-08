@@ -39,7 +39,7 @@ def roles_required(*required_roles):
                 }), 401
 
             user = db.session.get(User, user_uuid)
-            if not user or user.status != "active":
+            if not user or not user.can_sign_in():
                 return jsonify({
                     "error": "Forbidden",
                     "message": "Account is inactive or does not exist."

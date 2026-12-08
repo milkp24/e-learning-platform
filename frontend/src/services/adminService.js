@@ -190,6 +190,12 @@ export const adminService = {
 
   // ลบบัญชีผู้ใช้ (DELETE /api/v1/admin/users/:id) - เฉพาะ Super Admin
   // ข้อ 8: Super Admin ตั้งรหัสผ่านใหม่ให้ผู้ใช้อื่น (ไม่ต้องรู้รหัสเดิม)
+  // ข้อ 1.7 กำหนดวันหมดอายุสิทธิ์การใช้งาน (Super Admin) expiresAt = "YYYY-MM-DD" หรือ null = ไม่มีวันหมดอายุ
+  async setUserAccessExpiry(userId, expiresAt) {
+    const response = await api.put(`/admin/users/${userId}/access-expiry`, { expires_at: expiresAt || null });
+    return response.data;
+  },
+
   async setUserPassword(userId, newPassword, confirmPassword) {
     const response = await api.put(`/admin/users/${userId}/password`, {
       new_password: newPassword,

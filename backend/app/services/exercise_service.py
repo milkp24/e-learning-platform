@@ -10,7 +10,25 @@ from app.models.progress import LessonProgress, LearningActivity
 from app.services.audit_helper import record_audit
 from app.models.user import User
 from app.services.classroom_service import ClassroomService
+from app.utils.shuffle import stable_shuffle
 
+
+
+def fill_code_is_correct(user_ans, correct_target) -> bool:
+    """ตรวจคำตอบ Fill Code กับเฉลยที่ผู้สอนกำหนด (ใช้ร่วมกันทั้งตอนกดตรวจคำตอบและตอนส่งแบบฝึกหัด)
+    - เทียบแบบตัดช่องว่างหัวท้าย ถือว่า ' กับ " เท่ากัน
+    - เฉลยเป็น list ได้ (หลายคำตอบที่ถูก)"""
+    if user_ans is None or correct_target is None:
+        return False
+    user_clean = str(user_ans).strip()
+    if not user_clean:
+        return False
+    targets = correct_target if isinstance(correct_target, list) else [correct_target]
+    for t in targets:
+        target_clean = str(t).strip()
+        if user_clean == target_clean or user_clean.replace("'", '"') == target_clean.replace("'", '"'):
+            return True
+    return False
 
 class ExerciseServiceError(Exception):
     """Base exception for exercise service operations."""
@@ -27,6 +45,20 @@ def _to_utc(dt):
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+# ที่มารูปภาพในเนื้อหาแบบฝึกหัด: ไฟล์ที่อัปโหลดผ่าน /media/images หรือ URL http(s)
+IMAGE_SOURCE_RE = re.compile(r"^(/api/v1/media/uploads/[\w.-]+|https?://[^\s/$.?#][^\s]*)$", re.IGNORECASE)
+
+# โหมดการทำแบบฝึกหัด (ดู Exercise.mode)
+MODE_ASSESSMENT = "assessment"
+MODE_PRACTICE = "practice"
+EXERCISE_MODES = (MODE_ASSESSMENT, MODE_PRACTICE)
+
+
+def is_practice_mode(exercise) -> bool:
+    """ตรวจคำตอบก่อนส่งได้เฉพาะโหมด practice ค่าอื่น/ค่าว่างถือเป็น assessment (ปลอดภัยไว้ก่อน)"""
+    return (getattr(exercise, "mode", None) or MODE_ASSESSMENT) == MODE_PRACTICE
 
 
 class ExerciseService:
@@ -105,6 +137,10 @@ class ExerciseService:
         if status is not None and status not in ["published", "draft", "archived"]:
             raise ExerciseServiceError("สถานะแบบฝึกหัดต้องเป็น 'published', 'draft' หรือ 'archived'", 400)
 
+        mode = data.get("mode")
+        if mode is not None and mode not in EXERCISE_MODES:
+            raise ExerciseServiceError("โหมดแบบฝึกหัดต้องเป็น 'assessment' หรือ 'practice'", 400)
+
         return data
 
     @staticmethod
@@ -123,6 +159,12 @@ class ExerciseService:
             raise ExerciseServiceError("กรุณากรอกข้อความเนื้อหา", 400)
         if content_type in ["image", "video"] and not str(content_data).strip():
             raise ExerciseServiceError("กรุณาระบุ URL ของรูปภาพหรือวิดีโอ", 400)
+        # รูปภาพ: ต้องเป็นไฟล์ที่อัปโหลดเข้าระบบ (/api/v1/media/uploads/...) หรือ URL http(s) เท่านั้น
+        # (เดิมรับข้อความอะไรก็ได้ เช่น ชื่อไฟล์ในเครื่อง ทำให้ผู้เรียนเห็นรูปแตก)
+        if content_type == "image" and not IMAGE_SOURCE_RE.match(str(content_data).strip()):
+            raise ExerciseServiceError(
+                "URL รูปภาพไม่ถูกต้อง ต้องขึ้นต้นด้วย http:// หรือ https:// หรืออัปโหลดไฟล์รูปจากเครื่อง", 400
+            )
 
         return {
             "id": str(item.get("id") or uuid.uuid4()),
@@ -308,21 +350,29 @@ class ExerciseService:
 
     @staticmethod
     def strip_solutions(data: dict) -> dict:
-        """ซ่อนเฉลย (correct_answer, correct_code) ก่อนส่งให้คนที่ไม่ใช่ผู้จัดการแบบฝึกหัด"""
+        """ซ่อนเฉลยก่อนส่งให้คนที่ไม่ใช่ผู้จัดการแบบฝึกหัด
+        - correct_answer, correct_code: เฉลยโดยตรง
+        - validation_rule: กติกาตรวจของ Debug Code (อ่านแล้วเดาคำตอบได้)
+        - explanation: คำอธิบายเฉลย เปิดให้เห็นหลังส่งประเมินผลเท่านั้น (มากับ feedback ของผลส่ง)
+        - hint: ซ่อนในโหมด assessment"""
         cleaned = []
         for act in (data.get("activities_data") or []):
             clean_act = dict(act)
-            clean_act.pop("correct_answer", None)
-            clean_act.pop("correct_code", None)
+            for secret_key in ("correct_answer", "correct_code", "validation_rule", "explanation"):
+                clean_act.pop(secret_key, None)
+            # โหมดประเมินผล: ไม่มีคำใบ้ระหว่างทำ (โหมดฝึกหัดยังดูคำใบ้ได้)
+            if (data.get("mode") or MODE_ASSESSMENT) != MODE_PRACTICE:
+                clean_act.pop("hint", None)
             # จับคู่: ส่งฝั่งซ้ายตามลำดับเดิม ฝั่งขวาเรียงตามตัวอักษร (ไม่บอกคู่ที่ถูก)
             if clean_act.get("type") == "matching":
                 pairs = clean_act.pop("pairs", None) or []
                 clean_act["left_items"] = [p.get("left") for p in pairs]
                 clean_act["right_items"] = sorted({p.get("right") for p in pairs}, key=lambda x: str(x).casefold())
-            # เรียงลำดับ: ส่งรายการแบบเรียงตามตัวอักษร (ไม่บอกลำดับที่ถูก)
+            # เรียงลำดับ: สลับรายการแบบคงที่ และไม่ให้ตรงกับลำดับที่ถูก (B-02)
             if clean_act.get("type") == "ordering":
                 items = clean_act.pop("items", None) or []
-                clean_act["shuffled_items"] = sorted(items, key=lambda x: str(x).casefold())
+                seed = f"{data.get('exercise_id')}:{clean_act.get('id')}"
+                clean_act["shuffled_items"] = stable_shuffle(items, seed, avoid=items)
             cleaned.append(clean_act)
         data["activities_data"] = cleaned
         return data
@@ -383,6 +433,8 @@ class ExerciseService:
                 d["lesson_sequence_no"] = ex.lesson.sequence_no if ex.lesson else None
                 d["course_id"] = str(classroom.classroom_id) if classroom else None
                 d["course_title"] = classroom.title if classroom else None
+                # สถานะคอร์ส (draft / pending / active / archived) ให้หน้ารายการเตือนว่าผู้เรียนยังเข้าไม่ได้
+                d["course_status"] = classroom.status if classroom else None
                 d["stats"] = stats.get(ex.exercise_id, {"submissions": 0, "learners": 0, "passed": 0, "failed": 0})
                 results.append(d)
                 continue
@@ -418,6 +470,9 @@ class ExerciseService:
             raise ExerciseServiceError("ไม่พบแบบฝึกหัดที่ระบุในระบบ", 404)
 
         data = exercise.to_dict()
+        # คอร์สที่แบบฝึกหัดสังกัด: ใช้พาผู้เรียนกลับหน้าบทเรียนได้ แม้เปิดจากลิงก์ตรง /exercises/<id>
+        course = cls.get_exercise_classroom(exercise)
+        data["course_id"] = str(course.classroom_id) if course else None
 
         # Student status & attempts info
         if user:
@@ -480,6 +535,7 @@ class ExerciseService:
             title=str(validated["title"]).strip(),
             instructions=str(validated.get("instructions") or "").strip() or None,
             exercise_type=str(validated.get("exercise_type") or "practice").strip(),
+            mode=validated.get("mode") or MODE_ASSESSMENT,
             total_score=total_score,
             xp_reward=xp_reward,
             time_limit=time_limit,
@@ -519,6 +575,8 @@ class ExerciseService:
             exercise.instructions = str(validated["instructions"]).strip() if validated["instructions"] else None
         if "exercise_type" in validated and validated["exercise_type"]:
             exercise.exercise_type = str(validated["exercise_type"]).strip()
+        if validated.get("mode"):
+            exercise.mode = validated["mode"]
         if "total_score" in validated and validated["total_score"] is not None:
             exercise.total_score = float(validated["total_score"])
         if "xp_reward" in validated and validated["xp_reward"] is not None:
@@ -842,6 +900,20 @@ class ExerciseService:
             attempt_dict["time_left_seconds"] = None
         return attempt_dict
 
+    @staticmethod
+    def _solution_for_feedback(act: dict):
+        """เฉลยของกิจกรรมแต่ละประเภท สำหรับหน้าผลหลังส่ง (None = ไม่มีเฉลยตายตัว เช่น ภารกิจ)"""
+        act_type = act.get("type")
+        if act_type == "fill_code":
+            return act.get("correct_answer")
+        if act_type == "debug_code":
+            return act.get("correct_code") or act.get("expected_output") or None
+        if act_type == "matching":
+            return [{"left": p.get("left"), "right": p.get("right")} for p in (act.get("pairs") or [])]
+        if act_type == "ordering":
+            return list(act.get("items") or [])
+        return None
+
     @classmethod
     def submit_attempt(cls, exercise_id: str, data: dict, user: User) -> dict:
         """
@@ -858,18 +930,26 @@ class ExerciseService:
         if not exercise:
             raise ExerciseServiceError("ไม่พบแบบฝึกหัดที่ระบุในระบบ", 404)
 
+        data = data if isinstance(data, dict) else {}
+        is_pg = db.engine.dialect.name == "postgresql"
+
         # Locate active in_progress attempt
-        attempt = ExerciseAttempt.query.filter_by(
+        # ล็อกแถว attempt (Postgres) กันกดส่งซ้อนกัน 2 คำขอแล้วได้คะแนน/XP ซ้ำ
+        # คำขอที่สองจะรอจนคำขอแรก commit แล้วเห็นสถานะ completed จึงถูกปฏิเสธ
+        att_query = ExerciseAttempt.query.filter_by(
             exercise_id=exercise.exercise_id,
             user_id=user.user_id,
             status="in_progress"
-        ).order_by(ExerciseAttempt.started_at.desc()).first()
+        ).order_by(ExerciseAttempt.started_at.desc())
+        if is_pg:
+            att_query = att_query.with_for_update()
+        attempt = att_query.first()
 
         now = datetime.now(timezone.utc)
 
         if not attempt:
             # Fallback check if attempt_id is provided in payload
-            req_att_id = data.get("attempt_id") if data else None
+            req_att_id = data.get("attempt_id")
             if req_att_id:
                 try:
                     att_uuid = uuid.UUID(str(req_att_id))
@@ -877,10 +957,16 @@ class ExerciseService:
                 except (ValueError, TypeError):
                     pass
 
-        if not attempt or str(attempt.user_id) != str(user.user_id):
+        # ต้องเป็น attempt ของผู้ใช้คนนี้ และของแบบฝึกหัดนี้ (เดิมไม่เช็ค exercise ทำให้ส่ง attempt_id ของแบบฝึกหัดอื่นมาได้)
+        if (
+            not attempt
+            or str(attempt.user_id) != str(user.user_id)
+            or str(attempt.exercise_id) != str(exercise.exercise_id)
+        ):
             raise ExerciseServiceError("ไม่พบเซสชันการทำแบบฝึกหัดที่กำลังดำเนินการอยู่ กรุณากดเริ่มทำใหม่", 400)
 
-        if attempt.status in ["submitted", "completed"]:
+        if attempt.status != "in_progress":
+            # submitted / completed / expired: ส่งไปแล้วหรือหมดเวลาแล้ว ห้ามให้คะแนนซ้ำ
             raise ExerciseServiceError("เซสชันนี้ได้รับการส่งคำตอบเรียบร้อยแล้ว ไม่สามารถส่งซ้ำได้", 400)
 
         # -------------------------------------------------------------
@@ -895,10 +981,16 @@ class ExerciseService:
                 is_expired = True
 
         # Extract submitted answers
-        answers_payload = data.get("answers") or {}
+        # ใช้คำตอบล่าสุดที่ผู้เรียนส่งมาตอนกดส่ง เก็บเฉพาะกิจกรรมที่มีอยู่จริงในแบบฝึกหัด
+        raw_answers = data.get("answers")
+        raw_answers = raw_answers if isinstance(raw_answers, dict) else {}
+        known_act_ids = {str(a.get("id")) for a in (exercise.activities_data or [])}
+        answers_payload = {str(k): v for k, v in raw_answers.items() if str(k) in known_act_ids}
         checklists_checked = data.get("checklists") or []
         if isinstance(checklists_checked, dict):
             checklists_checked = [k for k, v in checklists_checked.items() if v]
+        if not isinstance(checklists_checked, list):
+            checklists_checked = []
 
         activity_scores = {}
         activity_feedback = {}
@@ -916,15 +1008,7 @@ class ExerciseService:
             explanation = act.get("explanation") or ""
 
             if act_type == "fill_code":
-                correct_target = act.get("correct_answer")
-                if user_ans is not None:
-                    user_clean = str(user_ans).strip()
-                    # Check exact or list of acceptable alternatives
-                    if isinstance(correct_target, list):
-                        is_correct = any(user_clean == str(t).strip() or user_clean.replace("'", '"') == str(t).strip().replace("'", '"') for t in correct_target)
-                    else:
-                        target_clean = str(correct_target).strip()
-                        is_correct = (user_clean == target_clean) or (user_clean.replace("'", '"') == target_clean.replace("'", '"'))
+                is_correct = fill_code_is_correct(user_ans, act.get("correct_answer"))
 
             elif act_type == "debug_code":
                 correct_code = act.get("correct_code") or ""
@@ -995,6 +1079,10 @@ class ExerciseService:
                 "user_answer": user_ans,
                 "explanation": explanation
             }
+            # เฉลยเปิดให้เห็นหลังส่งประเมินผลเท่านั้น (ระหว่างทำไม่ส่งเฉลยทุกกรณี)
+            solution = cls._solution_for_feedback(act)
+            if solution is not None:
+                activity_feedback[act_id]["correct_answer"] = solution
 
         # Evaluate Checklists
         checklist_scores = {}
@@ -1022,6 +1110,10 @@ class ExerciseService:
         # -------------------------------------------------------------
         xp_earned = 0
         if is_passed and int(exercise.xp_reward or 0) > 0:
+            # ล็อกแถวระดับของผู้ใช้ก่อนเช็ค XP เดิม เพื่อให้การส่งพร้อมกันของผู้ใช้คนเดียวกันเข้าคิว
+            # (ได้ XP ต่อแบบฝึกหัดครั้งเดียวแม้ทำหลายรอบ)
+            if is_pg:
+                UserLevel.query.filter_by(user_id=user.user_id).with_for_update().first()
             # Check if this user was ever granted XP for this specific exercise
             existing_xp = UserXP.query.filter_by(
                 user_id=user.user_id,
@@ -1152,7 +1244,65 @@ class ExerciseService:
             "time_spent": time_spent_seconds,
             "submitted_at": now.isoformat(),
             "activity_feedback": activity_feedback,
-            "checklist_scores": checklist_scores
+            "checklist_scores": checklist_scores,
+            # คำตอบที่บันทึกจริง ใช้แสดงในหน้าทบทวนผล (Bug: คำตอบ Fill Code ไม่แสดง)
+            "answers_data": attempt.answers_data or {},
+        }
+
+    @classmethod
+    def check_activity_answer(cls, exercise_id: str, activity_id: str, data: dict, user: User) -> dict:
+        """ตรวจคำตอบกิจกรรม Fill Code ทีละข้อระหว่างทำแบบฝึกหัด (ยังไม่ใช่การส่ง) เฉพาะโหมด practice
+        - ต้องมีเซสชันที่กำลังทำอยู่ของผู้ใช้คนนี้ และยังไม่หมดเวลา
+        - ตรวจกับเฉลยจริงในฐานข้อมูล ไม่ส่งเฉลยกลับไป
+        - บันทึกคำตอบล่าสุดลงเซสชัน (answers_data) เพื่อกู้คืนเมื่อเปิดหน้าใหม่
+        คะแนนจริงยังคิดตอนกดส่งแบบฝึกหัดเหมือนเดิม"""
+        try:
+            ex_uuid = uuid.UUID(str(exercise_id))
+        except (ValueError, TypeError):
+            raise ExerciseServiceError("รูปแบบรหัสแบบฝึกหัดไม่ถูกต้อง", 400)
+        exercise = db.session.get(Exercise, ex_uuid)
+        if not exercise:
+            raise ExerciseServiceError("ไม่พบแบบฝึกหัดที่ระบุในระบบ", 404)
+
+        # โหมดประเมินผล: ห้ามตรวจคำตอบก่อนส่ง (กันเรียก API ตรงแม้หน้าเว็บจะไม่มีปุ่มแล้ว)
+        if not is_practice_mode(exercise):
+            raise ExerciseServiceError("แบบฝึกหัดโหมดประเมินผลไม่สามารถตรวจคำตอบก่อนส่งได้ กรุณากดส่งคำตอบประเมินผล", 403)
+
+        act = next((a for a in (exercise.activities_data or []) if str(a.get("id")) == str(activity_id)), None)
+        if not act:
+            raise ExerciseServiceError("ไม่พบกิจกรรมนี้ในแบบฝึกหัด", 404)
+        if act.get("type") != "fill_code":
+            raise ExerciseServiceError("กิจกรรมประเภทนี้ยังไม่รองรับการตรวจคำตอบทีละข้อ", 400)
+
+        attempt = ExerciseAttempt.query.filter_by(
+            exercise_id=exercise.exercise_id, user_id=user.user_id, status="in_progress"
+        ).order_by(ExerciseAttempt.started_at.desc()).first()
+        if not attempt:
+            raise ExerciseServiceError("ไม่พบเซสชันการทำแบบฝึกหัดที่กำลังดำเนินการอยู่ กรุณากดเริ่มทำใหม่", 400)
+
+        if exercise.time_limit and exercise.time_limit > 0:
+            spent = int((datetime.now(timezone.utc) - _to_utc(attempt.started_at)).total_seconds())
+            if spent > exercise.time_limit * 60 + 30:
+                raise ExerciseServiceError("หมดเวลาทำแบบฝึกหัดแล้ว ไม่สามารถตรวจคำตอบได้", 400)
+
+        answer = (data or {}).get("answer")
+        answer = "" if answer is None else str(answer)
+        if not answer.strip():
+            raise ExerciseServiceError("กรุณากรอกคำตอบก่อนกดตรวจคำตอบ", 400)
+        if len(answer) > 5000:
+            raise ExerciseServiceError("คำตอบยาวเกินไป", 400)
+
+        saved = dict(attempt.answers_data or {})
+        activities = dict(saved.get("activities") or {})
+        activities[str(act.get("id"))] = answer
+        saved["activities"] = activities
+        attempt.answers_data = saved
+        db.session.commit()
+
+        return {
+            "activity_id": str(act.get("id")),
+            "answer": answer,
+            "is_correct": fill_code_is_correct(answer, act.get("correct_answer")),
         }
 
     @classmethod

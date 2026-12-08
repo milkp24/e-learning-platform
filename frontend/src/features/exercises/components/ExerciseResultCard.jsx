@@ -147,7 +147,7 @@ function ExerciseResultCard({
             <LuClock className="h-4 w-4 text-[#004643]" />
             <span>{timeFormatted}</span>
           </div>
-          <span className="text-[11px] text-[#6B7773]">Server-verified</span>
+          <span className="text-[11px] text-[#6B7773]">จับเวลาโดยระบบ</span>
         </div>
 
         {/* XP Reward */}

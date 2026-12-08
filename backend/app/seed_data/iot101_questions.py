@@ -33,11 +33,11 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "วงจร IoT เริ่มจากโลกกายภาพ -> Sensor ตรวจวัด -> Controller ประมวลผล -> Network ส่งต่อ -> Cloud จัดเก็บ -> Actuator ตอบสนอง",
         "options": [
-            {"text": "1. โลกกายภาพ (Physical World) มีการเปลี่ยนแปลง", "order": 1, "is_correct": True},
-            {"text": "2. เซนเซอร์ (Sensor) ตรวจวัดและแปลงสัญญาณ", "order": 2, "is_correct": True},
-            {"text": "3. ไมโครคอนโทรลเลอร์ (Controller) อ่านค่าและตัดสินใจ", "order": 3, "is_correct": True},
-            {"text": "4. โครงข่ายสื่อสาร (Network) นำส่งข้อมูล", "order": 4, "is_correct": True},
-            {"text": "5. แพลตฟอร์มคลาวด์และแดชบอร์ด (Platform & Dashboard)", "order": 5, "is_correct": True},
+            {"text": "โลกกายภาพ (Physical World) มีการเปลี่ยนแปลง", "order": 1, "is_correct": True},
+            {"text": "เซนเซอร์ (Sensor) ตรวจวัดและแปลงสัญญาณ", "order": 2, "is_correct": True},
+            {"text": "ไมโครคอนโทรลเลอร์ (Controller) อ่านค่าและตัดสินใจ", "order": 3, "is_correct": True},
+            {"text": "โครงข่ายสื่อสาร (Network) นำส่งข้อมูล", "order": 4, "is_correct": True},
+            {"text": "แพลตฟอร์มคลาวด์และแดชบอร์ด (Platform & Dashboard)", "order": 5, "is_correct": True},
         ]
     },
     {
@@ -254,10 +254,10 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "ต้องเริ่มจากทดสอบวงจรในโต๊ะทดลอง -> คาลิเบรตค่าศูนย์/สูงสุด -> ติดตั้งจริงในแปลง -> ตรวจสอบสัญญาณบนแดชบอร์ด",
         "options": [
-            {"text": "1. ทดสอบต่อสายไฟและอ่านค่าเบื้องต้นบนโต๊ะทดลอง (Bench Testing)", "order": 1, "is_correct": True},
-            {"text": "2. คาลิเบรตค่าต่ำสุดและสูงสุดในสภาวะแห้งและชุ่มน้ำ (Calibration)", "order": 2, "is_correct": True},
-            {"text": "3. ติดตั้งเซนเซอร์ลงในดินแปลงปลูกจริงในระดับความลึกที่กำหนด", "order": 3, "is_correct": True},
-            {"text": "4. ตรวจสอบการส่งข้อมูลแบบสดขึ้นสู่แดชบอร์ดเพื่อยืนยันความถูกต้อง", "order": 4, "is_correct": True},
+            {"text": "ทดสอบต่อสายไฟและอ่านค่าเบื้องต้นบนโต๊ะทดลอง (Bench Testing)", "order": 1, "is_correct": True},
+            {"text": "คาลิเบรตค่าต่ำสุดและสูงสุดในสภาวะแห้งและชุ่มน้ำ (Calibration)", "order": 2, "is_correct": True},
+            {"text": "ติดตั้งเซนเซอร์ลงในดินแปลงปลูกจริงในระดับความลึกที่กำหนด", "order": 3, "is_correct": True},
+            {"text": "ตรวจสอบการส่งข้อมูลแบบสดขึ้นสู่แดชบอร์ดเพื่อยืนยันความถูกต้อง", "order": 4, "is_correct": True},
         ]
     },
 
@@ -396,10 +396,10 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "คำสั่ง logic จาก ESP32 ส่งกระแสผ่าน GPIO -> ขดลวด Relay ดูดสวิตช์ -> หน้าสัมผัสปล่อยไฟ 12V -> มอเตอร์ปั๊มน้ำหมุน",
         "options": [
-            {"text": "1. ESP32 คำนวณพบเงื่อนไขเป็นจริงและสั่งจ่ายลอจิก HIGH ที่ขา GPIO", "order": 1, "is_correct": True},
-            {"text": "2. โมดูลรีเลย์ได้รับสัญญาณกระตุ้นและสับหน้าสัมผัสสวิตช์แม่เหล็ก", "order": 2, "is_correct": True},
-            {"text": "3. กระแสไฟฟ้า 12V DC จากแหล่งจ่ายไฟไหลผ่านหน้าสัมผัสรีเลย์", "order": 3, "is_correct": True},
-            {"text": "4. มอเตอร์ของปั๊มน้ำเริ่มหมุนและสูบน้ำเข้าสู่ท่อสปริงเกลอร์", "order": 4, "is_correct": True},
+            {"text": "ESP32 คำนวณพบเงื่อนไขเป็นจริงและสั่งจ่ายลอจิก HIGH ที่ขา GPIO", "order": 1, "is_correct": True},
+            {"text": "โมดูลรีเลย์ได้รับสัญญาณกระตุ้นและสับหน้าสัมผัสสวิตช์แม่เหล็ก", "order": 2, "is_correct": True},
+            {"text": "กระแสไฟฟ้า 12V DC จากแหล่งจ่ายไฟไหลผ่านหน้าสัมผัสรีเลย์", "order": 3, "is_correct": True},
+            {"text": "มอเตอร์ของปั๊มน้ำเริ่มหมุนและสูบน้ำเข้าสู่ท่อสปริงเกลอร์", "order": 4, "is_correct": True},
         ]
     },
     {
@@ -507,10 +507,10 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "Publisher ส่งข้อมูลไปยัง Broker -> Broker ตรวจสอบ Topic -> Broker กระจายข้อความไปยัง Subscriber ที่ลงทะเบียนไว้",
         "options": [
-            {"text": "1. แดชบอร์ด (Subscriber) ทำการ Subscribe ใน Topic 'nava/garden/#' ต่อ MQTT Broker", "order": 1, "is_correct": True},
-            {"text": "2. ESP32 (Publisher) อ่านค่าเซนเซอร์และ Publish ข้อความ JSON ไปยัง Topic ที่กำหนด", "order": 2, "is_correct": True},
-            {"text": "3. MQTT Broker รับแพ็กเก็ตข้อความและจับคู่ Topic ตาม Subscription Table", "order": 3, "is_correct": True},
-            {"text": "4. MQTT Broker ส่งต่อข้อความไปยังแดชบอร์ดของผู้ใช้งานที่เชื่อมต่ออยู่ทันที", "order": 4, "is_correct": True},
+            {"text": "แดชบอร์ด (Subscriber) ทำการ Subscribe ใน Topic 'nava/garden/#' ต่อ MQTT Broker", "order": 1, "is_correct": True},
+            {"text": "ESP32 (Publisher) อ่านค่าเซนเซอร์และ Publish ข้อความ JSON ไปยัง Topic ที่กำหนด", "order": 2, "is_correct": True},
+            {"text": "MQTT Broker รับแพ็กเก็ตข้อความและจับคู่ Topic ตาม Subscription Table", "order": 3, "is_correct": True},
+            {"text": "MQTT Broker ส่งต่อข้อความไปยังแดชบอร์ดของผู้ใช้งานที่เชื่อมต่ออยู่ทันที", "order": 4, "is_correct": True},
         ]
     },
     {
@@ -689,10 +689,10 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "Sensor อ่านค่า -> ESP32 ส่ง MQTT -> Broker รับ -> Backend บันทึกลง Time-Series DB -> Frontend แดชบอร์ดดึงมาวาดกราฟ",
         "options": [
-            {"text": "1. เซนเซอร์อ่านค่าแรงดันไฟฟ้าและ ESP32 แปลงเป็นค่าความชื้น 18%", "order": 1, "is_correct": True},
-            {"text": "2. ESP32 แพ็กเกจข้อมูลเป็น JSON และ Publish ไปยัง MQTT Broker", "order": 2, "is_correct": True},
-            {"text": "3. IoT Backend บริโภคข้อความและประทับเวลาบันทึกลง Time-Series DB", "order": 3, "is_correct": True},
-            {"text": "4. Web Dashboard ส่ง Query ดึงข้อมูลล่าสุดผ่าน API และเรนเดอร์กราฟ", "order": 4, "is_correct": True},
+            {"text": "เซนเซอร์อ่านค่าแรงดันไฟฟ้าและ ESP32 แปลงเป็นค่าความชื้น 18%", "order": 1, "is_correct": True},
+            {"text": "ESP32 แพ็กเกจข้อมูลเป็น JSON และ Publish ไปยัง MQTT Broker", "order": 2, "is_correct": True},
+            {"text": "IoT Backend บริโภคข้อความและประทับเวลาบันทึกลง Time-Series DB", "order": 3, "is_correct": True},
+            {"text": "Web Dashboard ส่ง Query ดึงข้อมูลล่าสุดผ่าน API และเรนเดอร์กราฟ", "order": 4, "is_correct": True},
         ]
     },
     {
@@ -830,10 +830,10 @@ QUESTIONS = [
         "points": 5.0,
         "explanation": "อ่านค่า -> ตรวจพบต่ำกว่าเกณฑ์ -> บันทึก Log -> สั่งหยุดปั๊ม -> ส่งข้อความ Push Notification",
         "options": [
-            {"text": "1. เซนเซอร์ Ultrasonic อ่านระยะห่างและคำนวณพบระดับน้ำต่ำกว่า 10%", "order": 1, "is_correct": True},
-            {"text": "2. Rule Engine บนระบบตรวจสอบเงื่อนไขความปลอดภัยและระบุเป็นสภาวะวิกฤต (Critical Event)", "order": 2, "is_correct": True},
-            {"text": "3. ส่งคำสั่งตัดสวิตช์รีเลย์ของปั๊มน้ำทันทีเพื่อป้องกันความเสียหายของมอเตอร์", "order": 3, "is_correct": True},
-            {"text": "4. ส่งข้อความแจ้งเตือนด่วนผ่านแอปพลิเคชันหรือ LINE Notify ถึงผู้ดูแลสวน", "order": 4, "is_correct": True},
+            {"text": "เซนเซอร์ Ultrasonic อ่านระยะห่างและคำนวณพบระดับน้ำต่ำกว่า 10%", "order": 1, "is_correct": True},
+            {"text": "Rule Engine บนระบบตรวจสอบเงื่อนไขความปลอดภัยและระบุเป็นสภาวะวิกฤต (Critical Event)", "order": 2, "is_correct": True},
+            {"text": "ส่งคำสั่งตัดสวิตช์รีเลย์ของปั๊มน้ำทันทีเพื่อป้องกันความเสียหายของมอเตอร์", "order": 3, "is_correct": True},
+            {"text": "ส่งข้อความแจ้งเตือนด่วนผ่านแอปพลิเคชันหรือ LINE Notify ถึงผู้ดูแลสวน", "order": 4, "is_correct": True},
         ]
     },
     {
@@ -1161,10 +1161,10 @@ QUESTIONS = [
         "points": 10.0,
         "explanation": "แถบสถานะเร่งด่วน/การเตือน -> ตัวชี้วัดสำคัญปัจจุบัน (Gauge/KPI) -> กราฟแนวโน้มย้อนหลัง -> บันทึกประวัติและปุ่มควบคุม Manual",
         "options": [
-            {"text": "1. แถบแจ้งเตือนสถานะความปลอดภัยและเหตุการณ์วิกฤต (Alert Banner)", "order": 1, "is_correct": True},
-            {"text": "2. การ์ดแสดงค่าปัจจุบันและเกจความชื้น/ระดับน้ำ (Current Metrics & Gauges)", "order": 2, "is_correct": True},
-            {"text": "3. กราฟเส้นแนวโน้มการเปลี่ยนแปลงย้อนหลัง 24 ชั่วโมง (Historical Trends)", "order": 3, "is_correct": True},
-            {"text": "4. แผงสวิตช์ควบคุมแบบแมนนวลและการตั้งค่าพารามิเตอร์ (Control Panel)", "order": 4, "is_correct": True},
+            {"text": "แถบแจ้งเตือนสถานะความปลอดภัยและเหตุการณ์วิกฤต (Alert Banner)", "order": 1, "is_correct": True},
+            {"text": "การ์ดแสดงค่าปัจจุบันและเกจความชื้น/ระดับน้ำ (Current Metrics & Gauges)", "order": 2, "is_correct": True},
+            {"text": "กราฟเส้นแนวโน้มการเปลี่ยนแปลงย้อนหลัง 24 ชั่วโมง (Historical Trends)", "order": 3, "is_correct": True},
+            {"text": "แผงสวิตช์ควบคุมแบบแมนนวลและการตั้งค่าพารามิเตอร์ (Control Panel)", "order": 4, "is_correct": True},
         ]
     },
     {

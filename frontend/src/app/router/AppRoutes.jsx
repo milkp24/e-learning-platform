@@ -62,6 +62,7 @@ import TakeExam from "../../pages/student/Exam/TakeExam";
 // Phase 2: แบบฝึกหัด (Module 8.1)
 import TakeExercise from "../../pages/student/Exercise/TakeExercise";
 import ManageExercises from "../../pages/admin/Exercises/ManageExercises";
+// key แยก new/edit: ให้ ExerciseBuilder เริ่มใหม่เมื่อสลับจากหน้าแก้ไขไปหน้าสร้าง (UAT-001-01)
 import ExerciseBuilder from "../../pages/admin/Exercises/ExerciseBuilder";
 
 /**
@@ -99,8 +100,8 @@ function AppRoutes() {
           <Route path="/instructor/quizzes" element={<AdminQuizzes />} />
           <Route path="/instructor/quiz-results" element={<QuizResults />} />
           <Route path="/instructor/exercises" element={<ManageExercises />} />
-          <Route path="/instructor/exercises/new" element={<ExerciseBuilder />} />
-          <Route path="/instructor/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
+          <Route path="/instructor/exercises/new" element={<ExerciseBuilder key="new" />} />
+          <Route path="/instructor/exercises/:exerciseId/edit" element={<ExerciseBuilder key="edit" />} />
         </Route>
       </Route>
 
@@ -133,8 +134,8 @@ function AppRoutes() {
           <Route path="/admin/quizzes" element={<AdminQuizzes />} />
           <Route path="/admin/quiz-results" element={<QuizResults />} />
           <Route path="/admin/exercises" element={<ManageExercises />} />
-          <Route path="/admin/exercises/new" element={<ExerciseBuilder />} />
-          <Route path="/admin/exercises/:exerciseId/edit" element={<ExerciseBuilder />} />
+          <Route path="/admin/exercises/new" element={<ExerciseBuilder key="new" />} />
+          <Route path="/admin/exercises/:exerciseId/edit" element={<ExerciseBuilder key="edit" />} />
           <Route path="/admin/missions" element={<AdminMissions />} />
           <Route path="/admin/reports" element={<AdminReports />} />
         </Route>

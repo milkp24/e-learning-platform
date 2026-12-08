@@ -54,8 +54,10 @@ def env():
 
 
 def _mission(course_id, seq):
-    lesson = Lesson.query.filter_by(classroom_id=course_id, sequence_no=seq).first()
-    spec = next(c for c in content.CHAPTERS if c["seq"] == seq)["mission"]
+    from app.services.iot101_seed_service import pick_course_lesson
+    chapter = next(c for c in content.CHAPTERS if c["seq"] == seq)
+    lesson = pick_course_lesson(course_id, seq, chapter["title"])
+    spec = chapter["mission"]
     return Exercise.query.filter_by(lesson_id=lesson.lesson_id, title=spec["title"]).first(), spec
 
 
@@ -63,7 +65,8 @@ def test_01_course_structure_matches_design(env):
     cid = env["course_id"]
     s = env["first"]
     assert (s["chapters"], s["episodes"], s["missions"], s["questions"]) == (8, 46, 8, 63)
-    lessons = Lesson.query.filter_by(classroom_id=cid).order_by(Lesson.sequence_no).all()
+    # บทซ้ำจากข้อมูลเก่าถูกเก็บเป็นฉบับร่าง (flask cleanup-demo-data) จึงนับเฉพาะบทที่เผยแพร่
+    lessons = Lesson.query.filter(Lesson.classroom_id == cid, Lesson.status != "draft").order_by(Lesson.sequence_no).all()
     assert [l.sequence_no for l in lessons] == list(range(8))
     assert lessons[1].title == "Chapter 1: มอบประสาทสัมผัสให้เมือง"
     assert Chapter.query.filter_by(course_id=cid).count() == 8
@@ -93,7 +96,7 @@ def test_03_reseed_is_idempotent_and_keeps_ids(env):
     assert sorted(str(c.content_id) for c in Content.query.join(Episode).join(Lesson).filter(Lesson.classroom_id == cid)) == content_ids
     ex2, _ = _mission(cid, 0)
     assert ex2.exercise_id == ex.exercise_id and [a["id"] for a in ex2.activities_data] == act_ids
-    assert Exercise.query.join(Lesson).filter(Lesson.classroom_id == cid).count() == 8
+    assert Exercise.query.join(Lesson).filter(Lesson.classroom_id == cid, Lesson.status != "draft").count() == 8
 
 
 def test_04_uat045_student_completes_chapter_mission(env):

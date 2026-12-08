@@ -20,6 +20,17 @@ import usePermissionStore from "../../../features/permissions/store/usePermissio
 import HamburgerButton from "../../../components/layout/HamburgerButton";
 import UserAvatar from "../../../components/common/UserAvatar";
 import { getHeaderName } from "../../../utils/userDisplay";
+import usePendingCourseReviews from "../../../features/courses/hooks/usePendingCourseReviews";
+
+// เวลาที่ผ่านมาแบบสั้น ๆ ภาษาไทย (เช่น "5 นาทีที่แล้ว")
+function timeAgo(iso) {
+  if (!iso) return "";
+  const diff = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 60) return "เมื่อสักครู่";
+  if (diff < 3600) return `${Math.floor(diff / 60)} นาทีที่แล้ว`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} ชม. ที่แล้ว`;
+  return `${Math.floor(diff / 86400)} วันที่แล้ว`;
+}
 
 /**
  * AdminHeader Component
@@ -89,29 +100,9 @@ function AdminHeader({ onOpenSidebar }) {
     navigate("/login");
   };
 
-  const sampleNotifications = [
-    {
-      id: 1,
-      title: "มีผู้ใช้ใหม่ลงทะเบียน",
-      desc: "user@example.com เข้าร่วมระบบเรียบร้อยแล้ว",
-      time: "10 นาทีที่แล้ว",
-      read: false,
-    },
-    {
-      id: 2,
-      title: "เผยแพร่คอร์สเรียนแล้ว",
-      desc: "IoT Fundamentals พร้อมให้ผู้เรียนเข้าถึงแล้ว",
-      time: "25 นาทีที่แล้ว",
-      read: false,
-    },
-    {
-      id: 3,
-      title: "ตรวจสอบความปลอดภัยระบบ",
-      desc: "เซสชันและระบบความปลอดภัยทำงานสมบูรณ์ 100%",
-      time: "1 ชม. ที่แล้ว",
-      read: true,
-    },
-  ];
+  // การแจ้งเตือนจริง: คอร์สที่รอตรวจสอบก่อนเผยแพร่ (เดิมเป็นข้อมูลตัวอย่างที่ใส่ไว้ตายตัว)
+  const pendingReviews = usePendingCourseReviews(true);
+  const notifCount = pendingReviews.count;
 
   // Quick navigation items for search modal
   const navigationItems = [
@@ -195,7 +186,7 @@ function AdminHeader({ onOpenSidebar }) {
                   setIsProfileOpen(false);
                 }}
                 className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E9E7] bg-white text-[#26332F] hover:bg-[#ABD1C6]/25 transition cursor-pointer shadow-2xs"
-                aria-label="การแจ้งเตือน"
+                aria-label={notifCount > 0 ? `การแจ้งเตือน ${notifCount} รายการ` : "การแจ้งเตือน"}
                 aria-expanded={isNotifOpen}
               >
                 <svg
@@ -211,11 +202,15 @@ function AdminHeader({ onOpenSidebar }) {
                     d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
                   />
                 </svg>
-                {/* Notification Ping Badge */}
-                <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ABD1C6] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#004643]"></span>
-                </span>
+                {/* จำนวนการแจ้งเตือน (แสดงเมื่อมีเท่านั้น) */}
+                {notifCount > 0 && (
+                  <span
+                    className="absolute -top-1.5 -right-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-rose-600 px-1 py-0.5 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+                    aria-label={`${notifCount} คอร์สรอตรวจสอบ`}
+                  >
+                    {notifCount > 99 ? "99+" : notifCount}
+                  </span>
+                )}
               </button>
 
               {/* Notification Dropdown Box */}
@@ -225,32 +220,48 @@ function AdminHeader({ onOpenSidebar }) {
                     <h4 className="text-xs font-bold text-[#26332F]">
                       การแจ้งเตือน
                     </h4>
-                    <span className="rounded-md bg-[#ABD1C6]/30 px-2 py-0.5 text-[10px] font-bold text-[#004643]">
-                      2 ข้อความใหม่
-                    </span>
+                    {notifCount > 0 && (
+                      <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                        {notifCount} คอร์สรอตรวจสอบ
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-2 space-y-1 divide-y divide-gray-50">
-                    {sampleNotifications.map((notif) => (
-                      <div
-                        key={notif.id}
-                        className={`p-2.5 rounded-xl transition ${
-                          notif.read ? "bg-white" : "bg-[#ABD1C6]/10"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-bold text-[#26332F]">
-                            {notif.title}
-                          </p>
-                          <span className="text-[10px] text-[#6B7773]">
-                            {notif.time}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#6B7773] mt-0.5">
-                          {notif.desc}
-                        </p>
+                  {notifCount === 0 ? (
+                    <p className="px-2 py-6 text-center text-xs text-[#6B7773]">
+                      {pendingReviews.loaded ? "ไม่มีการแจ้งเตือนใหม่" : "กำลังโหลด..."}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="mt-2 max-h-80 space-y-1 overflow-y-auto">
+                        {pendingReviews.courses.slice(0, 8).map((c) => (
+                          <button
+                            key={c.classroom_id}
+                            type="button"
+                            onClick={() => {
+                              setIsNotifOpen(false);
+                              navigate(`/classrooms/${c.classroom_id}`);
+                            }}
+                            className="block w-full rounded-xl bg-[#ABD1C6]/10 p-2.5 text-left transition hover:bg-[#ABD1C6]/25 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-xs font-bold text-[#26332F]">คอร์สรอตรวจสอบ: {c.title}</p>
+                              <span className="shrink-0 text-[10px] text-[#6B7773]">{timeAgo(c.updated_at)}</span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#6B7773]">
+                              ผู้สอน: {c.instructor_name || "-"} · กดเพื่อตรวจและอนุมัติ
+                            </p>
+                          </button>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                      <Link
+                        to="/classrooms?view=pending"
+                        onClick={() => setIsNotifOpen(false)}
+                        className="mt-2 block rounded-xl border border-[#E5E9E7] px-3 py-2 text-center text-xs font-bold text-[#004643] hover:bg-[#FAFAFA]"
+                      >
+                        ดูคอร์สรอตรวจสอบทั้งหมด ({notifCount})
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
             </div>

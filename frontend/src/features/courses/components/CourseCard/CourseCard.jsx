@@ -116,6 +116,12 @@ function CourseCard({
               <span>ลงทะเบียนแล้ว</span>
             </span>
           )}
+          {/* ผู้เรียนเดิมของคอร์สเก็บถาวรยังเรียนต่อได้ แต่บอกให้รู้ว่าคอร์สปิดรับแล้ว (ผู้สอน/แอดมินเห็นป้ายสถานะมุมขวาอยู่แล้ว) */}
+          {!showStatus && (course.status === "archived" || course.is_archived) && (
+            <span className="rounded-lg bg-gray-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+              เก็บถาวร
+            </span>
+          )}
         </div>
 
         {/* ป้ายสถานะคอร์ส (เฉพาะผู้สอน/แอดมิน) — เดิมเป็นป้าย "เรียนฟรี" ที่ใส่ไว้ตายตัว */}

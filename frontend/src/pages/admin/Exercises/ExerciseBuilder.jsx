@@ -37,9 +37,14 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
   // Form State: Settings
   const queryParams = new URLSearchParams(location.search);
   const [lessonId, setLessonId] = useState(queryParams.get("lesson_id") || "");
+  // สร้างจากหน้าบทเรียน: บันทึกหรือยกเลิกแล้วพากลับไปหน้าเดิม (รับเฉพาะ path ภายในเว็บ)
+  const rawReturnTo = queryParams.get("return_to") || "";
+  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "";
   const [title, setTitle] = useState("");
   const [instructions, setInstructions] = useState("");
   const [exerciseType, setExerciseType] = useState("practice");
+  // โหมดการทำ: assessment (ค่าเริ่มต้น) = ไม่มีปุ่มตรวจคำตอบก่อนส่ง / practice = ตรวจคำตอบระหว่างทำได้
+  const [mode, setMode] = useState("assessment");
   const [totalScore, setTotalScore] = useState(100);
   const [xpReward, setXpReward] = useState(50);
   const [timeLimit, setTimeLimit] = useState(0);
@@ -120,6 +125,7 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
         setTitle(ex.title || "");
         setInstructions(ex.instructions || "");
         setExerciseType(ex.exercise_type || "practice");
+        setMode(ex.mode === "practice" ? "practice" : "assessment");
         setTotalScore(Number(ex.total_score) || 100);
         setXpReward(Number(ex.xp_reward) || 50);
         setTimeLimit(Number(ex.time_limit) || 0);
@@ -174,6 +180,7 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
       title: title.trim(),
       instructions: instructions.trim(),
       exercise_type: exerciseType,
+      mode,
       total_score: Number(totalScore),
       xp_reward: Number(xpReward),
       time_limit: Number(timeLimit),
@@ -197,7 +204,7 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
         onSaveSuccess(savedResult.exercise || savedResult);
       } else {
         setTimeout(() => {
-          navigate(location.pathname.startsWith("/admin") ? "/admin/exercises" : "/instructor/exercises");
+          navigate(returnTo || (location.pathname.startsWith("/admin") ? "/admin/exercises" : "/instructor/exercises"));
         }, 1200);
       }
     } catch (err) {
@@ -278,7 +285,7 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
         isEditMode={isEditMode}
         saving={saving}
         onSave={handleSave}
-        onCancel={onCancel || (() => navigate(-1))}
+        onCancel={onCancel || (() => (returnTo ? navigate(returnTo) : navigate(-1)))}
       />
 
       {/* Notifications */}
@@ -376,6 +383,8 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
           lessonId={lessonId}
           setLessonId={setLessonId}
           exerciseType={exerciseType}
+          mode={mode}
+          setMode={setMode}
           setExerciseType={setExerciseType}
           totalScore={totalScore}
           setTotalScore={setTotalScore}

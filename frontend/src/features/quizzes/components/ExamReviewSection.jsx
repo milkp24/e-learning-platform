@@ -7,7 +7,13 @@ import { resolveMediaUrl } from "../../../utils/mediaUrl";
  * รองรับการแสดงผลรูปภาพของโจทย์คำถาม และรูปภาพในคำตอบ/เฉลย
  * ปฏิบัติตาม Jade Design System (#ABD1C6, #26332F, #6B7773, #FAFAFA, #E5E9E7)
  */
-function ExamReviewSection({ reviews = [] }) {
+function ExamReviewSection({
+  reviews = [],
+  // ข้อความหัวข้อ/ป้ายคำตอบ ปรับได้เมื่อใช้ในหน้าผู้สอน/ผู้ดูแล (ค่าเริ่มต้นเป็นมุมมองผู้เรียนเหมือนเดิม)
+  title = "เฉลยและทบทวนคำตอบ (Answer Review)",
+  subtitle = "ตรวจสอบคำตอบของคุณเทียบกับเฉลยที่ถูกต้องพร้อมคำอธิบายประกอบ",
+  answerLabel = "คำตอบของคุณ:",
+}) {
   if (!reviews || reviews.length === 0) return null;
 
   const isImageUrl = (val) => {
@@ -129,10 +135,10 @@ function ExamReviewSection({ reviews = [] }) {
     <div className="space-y-6 mt-8">
       <div className="border-b border-[#E5E9E7] pb-3">
         <h3 className="text-lg font-bold text-[#26332F]">
-          เฉลยและทบทวนคำตอบ (Answer Review)
+          {title}
         </h3>
         <p className="text-xs text-[#6B7773] mt-0.5">
-          ตรวจสอบคำตอบของคุณเทียบกับเฉลยที่ถูกต้องพร้อมคำอธิบายประกอบ
+          {subtitle}
         </p>
       </div>
 
@@ -212,7 +218,7 @@ function ExamReviewSection({ reviews = [] }) {
                   }`}
                 >
                   <span className="font-bold block text-[11px] uppercase tracking-wider mb-1.5">
-                    คำตอบของคุณ:
+                    {answerLabel}
                   </span>
                   <div className="font-semibold break-words">
                     {renderAnswerContent(item.user_answer)}

@@ -188,6 +188,39 @@ class TestPhase2QuestionTypes(unittest.TestCase):
         self.assertTrue(feedback[o_id]["is_correct"])
         self.assertAlmostEqual(float(result["score"]), 66.67, places=2)
 
+    # ---------------- B-19: ข้อเลือกรูปไม่เฉลยผ่านข้อความ / ไม่ส่ง order_no ----------------
+    def test_99_image_choice_hides_caption_and_order_during_exam(self):
+        qid = self._quiz("เลือกรูป")
+        res = self._add_q(qid, {
+            "question_text": "ภาพใดคือ Ultrasonic Sensor",
+            "question_type": "image_choice",
+            "options": [
+                {"option_text": "Ultrasonic Sensor (HC-SR04)", "image_url": "/api/v1/media/uploads/ultrasonic_sensor.png", "is_correct": True},
+                {"option_text": "PIR Motion Sensor", "image_url": "/api/v1/media/uploads/pir_sensor.png", "is_correct": False},
+            ],
+        })
+        self.assertEqual(res.status_code, 201, res.get_json())
+        res = self._add_q(qid, {
+            "question_text": "ข้อใดคือเซนเซอร์",
+            "question_type": "multiple_choice",
+            "options": [{"option_text": "DHT22", "is_correct": True}, {"option_text": "Relay", "is_correct": False}],
+        })
+        self.assertEqual(res.status_code, 201, res.get_json())
+
+        res = self.client.get(f"/api/v1/quizzes/{qid}", headers=self.h_student)
+        self.assertEqual(res.status_code, 200, res.get_json())
+        qs = {q["question_type"]: q for q in res.get_json()["questions"]}
+        img_opts = qs["image_choice"]["options"]
+        self.assertEqual(len(img_opts), 2)
+        self.assertTrue(all(o["option_text"] is None and o["image_url"] for o in img_opts))
+        self.assertNotIn("HC-SR04", str(res.get_json()))
+        # ข้อความธรรมดายังแสดงตามปกติ
+        self.assertEqual(sorted(o["option_text"] for o in qs["multiple_choice"]["options"]), ["DHT22", "Relay"])
+        for q in qs.values():
+            for o in q["options"]:
+                self.assertNotIn("order_no", o)
+                self.assertNotIn("is_correct", o)
+
 
 if __name__ == "__main__":
     unittest.main()

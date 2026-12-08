@@ -47,6 +47,12 @@ class User(db.Model):
         db.DateTime(timezone=True),
         nullable=True
     )
+    # ข้อ 1.7: วันหมดอายุสิทธิ์การใช้งาน (Super Admin กำหนด) ว่าง = ไม่มีวันหมดอายุ
+    # เลยเวลานี้แล้วเข้าสู่ระบบไม่ได้ และ Token เดิมใช้ต่อไม่ได้ (Super Admin ไม่หมดอายุ)
+    access_expires_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=True
+    )
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -83,6 +89,30 @@ class User(db.Model):
         """Verify the password against stored hash."""
         return check_password_hash(self.password_hash, password)
 
+    def is_access_expired(self, now: datetime | None = None) -> bool:
+        """ข้อ 1.7: สิทธิ์การใช้งานหมดอายุแล้วหรือยัง (Super Admin ไม่หมดอายุ)"""
+        expires = getattr(self, "access_expires_at", None)
+        if expires is None:
+            return False
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if self.has_role("super_admin"):
+            return False
+        return (now or datetime.now(timezone.utc)) >= expires
+
+    def _access_expires_utc_iso(self):
+        """ส่งออกเป็นเวลา UTC พร้อม offset เสมอ (SQLite คืนค่าแบบไม่มีโซนเวลา หน้าเว็บจะตีความผิดเป็นเวลาเครื่อง)"""
+        value = getattr(self, "access_expires_at", None)
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).isoformat()
+
+    def can_sign_in(self) -> bool:
+        """บัญชีใช้งานได้: สถานะ active และสิทธิ์ยังไม่หมดอายุ"""
+        return self.status == "active" and not self.is_access_expired()
+
     def has_role(self, role_name: str) -> bool:
         """Check if user has a specific role (case-insensitive)."""
         return any(r.role_name.lower() == role_name.lower() for r in self.roles)
@@ -93,6 +123,8 @@ class User(db.Model):
             "user_id": str(self.user_id),
             "email": self.email,
             "status": self.status,
+            "access_expires_at": self._access_expires_utc_iso(),
+            "access_expired": self.is_access_expired(),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -148,13 +180,13 @@ class User(db.Model):
 
     def get_permissions(self) -> list[str]:
         """Return list of distinct permission names for this user dynamically from database."""
-        if self.status != "active":
+        if not self.can_sign_in():
             return []
         return sorted(self.get_effective_permission_names())
 
     def has_permission(self, perm_name: str) -> bool:
         """Check if active user possesses a specific permission (dynamically from DB)."""
-        if self.status != "active":
+        if not self.can_sign_in():
             return False
         if self.has_role("super_admin"):
             return True
