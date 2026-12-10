@@ -441,6 +441,12 @@ class QuizAnswer(db.Model):
         db.Boolean,
         nullable=True
     )
+    # คะแนนที่ได้จริงของข้อนี้ (รองรับคะแนนบางส่วน เช่น จับคู่/เรียงลำดับ)
+    # NULL = คำตอบเก่าก่อนมีคอลัมน์นี้ (หน้าทบทวนจะใช้ is_correct แทน)
+    earned_score = db.Column(
+        db.Numeric(7, 2),
+        nullable=True
+    )
 
     question = db.relationship("Question")
     option = db.relationship("QuestionOption")
@@ -453,6 +459,7 @@ class QuizAnswer(db.Model):
             "option_id": str(self.option_id) if self.option_id else None,
             "answer_text": self.answer_text,
             "is_correct": self.is_correct,
+            "earned_score": float(self.earned_score) if self.earned_score is not None else None,
         }
 
 

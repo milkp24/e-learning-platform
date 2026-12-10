@@ -95,10 +95,22 @@ def _can_manage(quiz: Quiz, user: User) -> bool:
     return bool(course and str(course.instructor_id) == str(user.user_id))
 
 
+def _is_staff_attempt(a: QuizAttempt) -> bool:
+    """รอบที่อาจารย์เจ้าของคอร์สหรือผู้ดูแลระบบลองทำ (ไม่ใช่ผลของผู้เรียน จึงไม่นับในสถิติ/รายงาน)"""
+    u = a.user
+    if u is not None and (u.has_role("admin") or u.has_role("super_admin")):
+        return True
+    quiz = a.quiz
+    course = quiz.course or (quiz.lesson.classroom if quiz and quiz.lesson else None) if quiz else None
+    return bool(course and str(course.instructor_id) == str(a.user_id))
+
+
 def _finished_attempts(quiz_ids):
+    """ครั้งที่ทำเสร็จแล้วของผู้เรียน (ตัดรอบที่ผู้สอนเจ้าของคอร์ส/ผู้ดูแลลองทำออก)"""
     if not quiz_ids:
         return []
-    return QuizAttempt.query.filter(QuizAttempt.quiz_id.in_(quiz_ids), QuizAttempt.status.in_(FINISHED)).all()
+    rows = QuizAttempt.query.filter(QuizAttempt.quiz_id.in_(quiz_ids), QuizAttempt.status.in_(FINISHED)).all()
+    return [a for a in rows if not _is_staff_attempt(a)]
 
 
 def _num(v):
@@ -132,8 +144,12 @@ def quiz_stats_map(quiz_ids: list) -> dict:
         rows_by_quiz[a.quiz_id].append(_attempt_row(a))
     out = {}
     for qid in quiz_ids:
-        s = summarize(rows_by_quiz.get(qid, []))
+        rows = rows_by_quiz.get(qid, [])
+        s = summarize(rows)
         out[qid] = {k: s[k] for k in ("submissions", "learners", "passed", "failed")}
+        # รหัสผู้เรียน (ไม่ซ้ำ) ให้หน้ารวมนับคนข้ามหลายชุดได้โดยไม่นับคนเดียวซ้ำ (ส่งเฉพาะผู้ดูแล/ผู้สอน)
+        out[qid]["learner_ids"] = sorted({r["user_id"] for r in rows})
+        out[qid]["passed_user_ids"] = sorted({r["user_id"] for r in rows if r["graded"] and r["is_passed"]})
     return out
 
 
@@ -151,16 +167,14 @@ def _answered(ans: QuizAnswer) -> bool:
 
 
 def _answer_display(ans: QuizAnswer, q_type: str, options: list):
-    from app.services.quiz.attempts import _ordering_answer_display
+    from app.services.quiz.attempts import _answer_text_display
     if not _answered(ans):
         return None
     if q_type in CHOICE_TYPES and ans.option_id is not None:
         opt = next((o for o in options if o.option_id == ans.option_id), None)
         if opt is not None:
             return opt.option_text or opt.image_url
-    if q_type == "ordering":
-        return _ordering_answer_display(ans.answer_text, options)
-    return ans.answer_text
+    return _answer_text_display(q_type, ans.answer_text, options)
 
 
 def quiz_report(quiz_id, user: User):
@@ -267,6 +281,8 @@ def quiz_report(quiz_id, user: User):
                 "submitted_at": r["submitted_at"],
                 "answer": _answer_display(x, q_type, options),
                 "is_correct": bool(x.is_correct),
+                # คะแนนที่ได้จริงของข้อนี้ (รองรับคะแนนบางส่วน) คำตอบเก่าไม่มีค่า = None
+                "score": _num(x.earned_score) if getattr(x, "earned_score", None) is not None else None,
             })
         responses.sort(key=lambda z: ((z["name"] or "").lower(), z["attempt_no"]))
         item = {

@@ -3,7 +3,7 @@ import { LuSearch } from "react-icons/lu";
 
 /**
  * CourseSelectSection Component
- * เลือกคอร์สที่จะจัดการบทเรียน: ค้นหาชื่อคอร์สหรือชื่อผู้สอน และแบ่งกลุ่มตามสถานะคอร์ส
+ * เลือกคอร์สที่จะจัดการบทเรียน: ค้นหาชื่อคอร์สหรือชื่อผู้สอน กรองตามสถานะด้วยปุ่มแยก และแบ่งกลุ่มตามสถานะคอร์ส
  * (หน้านี้ทำงานกับคอร์สทีละคอร์ส จึงไม่ใช้ตัวกรองเต็มรูปแบบของหน้ารายการคอร์ส)
  */
 export const COURSE_STATUS = {
@@ -15,6 +15,10 @@ export const COURSE_STATUS = {
 const STATUS_ORDER = ["active", "pending", "draft", "archived"];
 
 const courseId = (c) => c.classroom_id || c.id;
+const statusOf = (c) => {
+  const s = c.status === "inactive" ? "archived" : c.status;
+  return STATUS_ORDER.includes(s) ? s : "other";
+};
 const ownerName = (c) => c.instructor_name || c.instructor_email || "";
 
 function CourseSelectSection({
@@ -26,25 +30,62 @@ function CourseSelectSection({
   selectedCourse,
 }) {
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  // คอร์สที่ตรงกับคำค้น (ใช้นับจำนวนบนปุ่มสถานะ)
+  const queryMatched = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return courses.filter(
+      (c) => !q || c.title?.toLowerCase().includes(q) || ownerName(c).toLowerCase().includes(q)
+    );
+  }, [courses, query]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: queryMatched.length };
+    queryMatched.forEach((c) => {
+      const s = statusOf(c);
+      counts[s] = (counts[s] || 0) + 1;
+    });
+    return counts;
+  }, [queryMatched]);
+
+  const inFilter = (c) => statusFilter === "all" || statusOf(c) === statusFilter;
 
   const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const match = (c) =>
-      !q || c.title?.toLowerCase().includes(q) || ownerName(c).toLowerCase().includes(q);
-    const filtered = courses.filter((c) => match(c) || courseId(c) === selectedCourseId);
+    // คอร์สที่เลือกอยู่แสดงในรายการเสมอ เพื่อให้ช่องเลือกไม่ว่าง
+    const filtered = courses.filter(
+      (c) => (queryMatched.includes(c) && inFilter(c)) || courseId(c) === selectedCourseId
+    );
     const known = STATUS_ORDER.map((s) => ({
       status: s,
       label: COURSE_STATUS[s].label,
-      items: filtered.filter((c) => (c.status === "inactive" ? "archived" : c.status) === s),
+      items: filtered.filter((c) => statusOf(c) === s),
     }));
-    const others = filtered.filter((c) => !STATUS_ORDER.includes(c.status === "inactive" ? "archived" : c.status));
+    const others = filtered.filter((c) => statusOf(c) === "other");
     if (others.length) known.push({ status: "other", label: "อื่น ๆ", items: others });
     return known
       .filter((g) => g.items.length)
       .map((g) => ({ ...g, items: [...g.items].sort((a, b) => (a.title || "").localeCompare(b.title || "", "th")) }));
-  }, [courses, query, selectedCourseId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courses, queryMatched, statusFilter, selectedCourseId]);
 
-  const matchCount = groups.reduce((n, g) => n + g.items.length, 0);
+  const matchCount = queryMatched.filter(inFilter).length;
+
+  // เปลี่ยนสถานะ: ถ้าคอร์สที่เลือกอยู่ไม่อยู่ในสถานะนั้น เลือกคอร์สแรกของสถานะนั้นให้อัตโนมัติ
+  const handleStatusChange = (next) => {
+    setStatusFilter(next);
+    const pool = queryMatched
+      .filter((c) => next === "all" || statusOf(c) === next)
+      .sort((a, b) => (a.title || "").localeCompare(b.title || "", "th"));
+    if (pool.length && !pool.some((c) => courseId(c) === selectedCourseId)) {
+      onSelectCourse(courseId(pool[0]));
+    }
+  };
+
+  const statusButtons = [
+    { key: "all", label: "ทั้งหมด" },
+    ...STATUS_ORDER.map((st) => ({ key: st, label: COURSE_STATUS[st].label })),
+  ];
   const selectedStatus = selectedCourse
     ? COURSE_STATUS[selectedCourse.status === "inactive" ? "archived" : selectedCourse.status]
     : null;
@@ -60,6 +101,31 @@ function CourseSelectSection({
       ) : courses.length === 0 ? (
         <div className="text-xs text-[#6B7773]">ยังไม่มีหลักสูตรในระบบ</div>
       ) : (
+        <>
+        {/* ตัวกรองสถานะคอร์ส แยกออกมาเป็นปุ่ม พร้อมจำนวนคอร์สในแต่ละสถานะ */}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="กรองตามสถานะคอร์ส">
+          {statusButtons.map((b) => {
+            const active = statusFilter === b.key;
+            const count = statusCounts[b.key] || 0;
+            return (
+              <button
+                key={b.key}
+                type="button"
+                onClick={() => handleStatusChange(b.key)}
+                aria-pressed={active}
+                disabled={!active && count === 0}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  active
+                    ? "border-[#004643] bg-[#004643] text-white"
+                    : "border-[#E5E9E7] bg-white text-[#26332F] hover:border-[#ABD1C6]"
+                }`}
+              >
+                {b.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
           <div className="relative w-full lg:max-w-xs">
             <LuSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7773]" aria-hidden="true" />
@@ -90,12 +156,13 @@ function CourseSelectSection({
             ))}
           </select>
 
-          {query && (
+          {(query || statusFilter !== "all") && (
             <span className="text-xs text-[#6B7773] shrink-0">
               พบ {matchCount} คอร์ส
             </span>
           )}
         </div>
+        </>
       )}
 
       {selectedCourse && (

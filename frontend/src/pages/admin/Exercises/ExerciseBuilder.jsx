@@ -161,7 +161,7 @@ function ExerciseBuilder({ exerciseId: propExerciseId, onSaveSuccess, onCancel }
   const handleSave = async (e) => {
     e?.preventDefault();
     if (!title.trim()) {
-      setError("กรุณาระบุชื่อแบบฝึกหัด (Title)");
+      setError("กรุณาระบุชื่อแบบฝึกหัด");
       setActiveTab("settings");
       return;
     }

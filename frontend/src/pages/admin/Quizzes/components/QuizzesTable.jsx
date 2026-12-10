@@ -52,7 +52,7 @@ function QuizzesTable({
                 const cond = q.condition || {};
                 const avail = AVAILABILITY[cond.availability] || AVAILABILITY.open;
                 const period = availabilityText(cond);
-                const st = q.stats || { submissions: 0, passed: 0, failed: 0 };
+                const st = q.stats || { submissions: 0, learners: 0, passed: 0, failed: 0 };
                 return (
                   <tr key={q.quiz_id} className="hover:bg-[#FAFAFA]/60 transition">
                     <td className="px-5 py-4">
@@ -77,10 +77,10 @@ function QuizzesTable({
                       {period && <p className="mt-1 text-[10px] text-[#6B7773] whitespace-nowrap">{period}</p>}
                     </td>
                     <td className="px-4 py-4 text-xs whitespace-nowrap">
-                      <div className="text-[#26332F]">ส่งแล้ว {st.submissions} ครั้ง</div>
+                      <div className="text-[#26332F]">ส่ง {st.submissions} ครั้ง · ผู้เรียน {st.learners ?? 0} คน</div>
                       <div className="mt-0.5 flex items-center gap-2.5">
-                        <span className="inline-flex items-center gap-1 text-emerald-700"><LuCircleCheck className="h-3.5 w-3.5" aria-hidden="true" />ผ่าน {st.passed}</span>
-                        <span className="inline-flex items-center gap-1 text-rose-700"><LuCircleX className="h-3.5 w-3.5" aria-hidden="true" />ไม่ผ่าน {st.failed}</span>
+                        <span className="inline-flex items-center gap-1 text-emerald-700"><LuCircleCheck className="h-3.5 w-3.5" aria-hidden="true" />ผ่าน {st.passed} คน</span>
+                        <span className="inline-flex items-center gap-1 text-rose-700"><LuCircleX className="h-3.5 w-3.5" aria-hidden="true" />ไม่ผ่าน {st.failed} คน</span>
                       </div>
                     </td>
                     <td className="px-5 py-4">

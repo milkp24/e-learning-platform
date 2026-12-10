@@ -204,12 +204,27 @@ class AnalyticsService:
         total_missions = Mission.query.count()
         course_enrollments = ClassroomMember.query.count()
 
+        # ข้อมูลที่ไม่ได้สงวนไว้ให้ Super Admin: สถิติผู้สอน กิจกรรมการเรียนรู้ และผู้ใช้ใหม่
+        # (เดิมไม่ส่ง หน้า Dashboard ของ Admin จึงขึ้น 0 / "—" ขัดกับตัวเลขส่วนอื่นในหน้าเดียวกัน)
+        instructor_stats = _instructor_stats()
+        from app.services.reports_service import ReportsService
+        learning_activity = ReportsService.learning_summary()
+        recent_registrations_7d = User.query.filter(
+            User.created_at >= datetime.now(timezone.utc) - timedelta(days=7)
+        ).count()
+
         return {
             "totalUsers": total_users,
             "studentsCount": students_count,
             "instructorsCount": instructors_count,
             "adminsCount": admins_count,
             "staffCount": staff_count,
+            "totalInstructors": instructor_stats["total"],
+            "activeInstructors": instructor_stats["active"],
+            "instructorsWithCourses": instructor_stats["with_courses"],
+            "learningActivity": learning_activity,
+            "recentRegistrations7d": recent_registrations_7d,
+            "newUsers": recent_registrations_7d,
             "usersByPrimaryRole": primary_counts,
             "activeAccounts": active_accounts,
             "inactiveAccounts": inactive_accounts,
@@ -232,13 +247,16 @@ class AnalyticsService:
         audit_logs and refresh_tokens (COUNT(DISTINCT user_id) per day).
         If no activity exists, returns hasData=False.
         """
-        now = datetime.now(timezone.utc)
+        # นับเป็นวันตามเวลาไทย ให้ตรงกับช่วงวันที่ที่ส่วนอื่นของ Dashboard ใช้
+        # (เดิมใช้วันตาม UTC ช่วง 00:00–07:00 น. กราฟจึงเลื่อนไป 1 วัน)
+        thai_tz = timezone(timedelta(hours=7))
+        now = datetime.now(thai_tz)
         days_data = []
         thai_days = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."]
 
         for i in range(6, -1, -1):
             target_date = (now - timedelta(days=i)).date()
-            start_of_day = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=timezone.utc)
+            start_of_day = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=thai_tz)
             end_of_day = start_of_day + timedelta(days=1)
 
             audit_users = db.session.query(AuditLog.user_id.label("uid")).filter(

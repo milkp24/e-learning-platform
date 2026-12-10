@@ -165,3 +165,9 @@ samp,
     box-shadow: none !important;
   }
 }
+
+/* ซ่อนปุ่มแสดงรหัสผ่านของ Edge/IE ระบบมีปุ่มเปิด/ปิดรหัสของตัวเอง ไม่ให้ไอคอนซ้อนกัน */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

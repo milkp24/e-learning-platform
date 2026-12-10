@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { LuX, LuCircleCheck, LuCircleDashed, LuCircle, LuLock, LuLockOpen } from "react-icons/lu";
 import classroomService from "../../../../services/classroomService";
 import { notify } from "../../../../store/useToastStore";
@@ -72,8 +73,9 @@ function LearnerProgressModal({ classroomId, learner, onClose }) {
 
   if (!learner) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
+  // render ที่ document.body: กันไม่ให้กล่องที่ครอบ (overflow / transform) บังหน้าต่างจนมองไม่เห็น
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between gap-3 border-b border-[#E5E9E7] pb-3">
           <div>
@@ -211,7 +213,8 @@ function LearnerProgressModal({ classroomId, learner, onClose }) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

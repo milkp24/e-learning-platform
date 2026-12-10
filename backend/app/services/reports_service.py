@@ -156,7 +156,10 @@ def _student_ids():
 
 
 def _thai_day(column):
-    """แปลงเวลา (timestamptz) เป็นวันที่ตามเวลาไทยใน PostgreSQL"""
+    """แปลงเวลา (timestamptz) เป็นวันที่ตามเวลาไทย
+    PostgreSQL ใช้ timezone(); SQLite (ฐานข้อมูลทดสอบ) ไม่มีฟังก์ชันนี้ จึงบวก 7 ชั่วโมงแทน"""
+    if db.engine.dialect.name == "sqlite":
+        return func.date(column, "+7 hours")
     return func.date(func.timezone("Asia/Bangkok", column))
 
 

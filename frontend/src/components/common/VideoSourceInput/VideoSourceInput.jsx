@@ -23,7 +23,8 @@ function detectMode(value) {
 export function validateVideoValue(value) {
   const v = (value || "").trim();
   if (!v) return "";
-  if (v.startsWith(UPLOAD_PREFIX)) return "";
+  // ไฟล์ที่อัปโหลดเข้าระบบ: ทั้งแบบสั้น และแบบเต็มที่บันทึกไว้ก่อนแก้ (http://host/api/v1/media/uploads/...)
+  if (v.startsWith(UPLOAD_PREFIX) || /^https?:\/\/[^/]+\/api\/v1\/media\/uploads\//i.test(v)) return "";
   if (!/^https:\/\//i.test(v)) return "ลิงก์วิดีโอต้องขึ้นต้นด้วย https://";
   return "";
 }
@@ -78,7 +79,9 @@ function VideoSourceInput({ value, onChange, label = "วิดีโอ", optio
     setProgress(0);
     try {
       const res = await mediaService.uploadVideo(file, setProgress);
-      onChange(res.file_url || res.relative_url || "");
+      // ใช้ path แบบสั้น (/api/v1/media/uploads/...) เหมือนรูปภาพ: ไม่ผูกกับชื่อโฮสต์ และผ่านการตรวจ https
+      // (เดิมใช้ file_url แบบเต็ม http://localhost:5000/... จึงบันทึกคำถามไม่ได้ "ลิงก์วิดีโอต้องขึ้นต้นด้วย https://")
+      onChange(res.relative_url || res.file_url || "");
     } catch (ex) {
       setError(ex.response?.data?.message || "อัปโหลดวิดีโอไม่สำเร็จ กรุณาลองใหม่");
     } finally {

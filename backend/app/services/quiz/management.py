@@ -185,7 +185,11 @@ def _hidden_from_learner(quiz: Quiz, questions_count: int, user: User) -> bool:
     (Quiz ยังไม่มีสถานะฉบับร่าง/เผยแพร่ของตัวเอง) ผู้ที่จัดการคอร์สได้ยังเห็นทั้งหมด
     """
     from app.services.classroom_service import ClassroomService
-    if quiz.course and ClassroomService.can_manage_classroom(quiz.course, user):
+    # ผู้ดูแลระบบเห็นทุกชุด (รวมแบบทดสอบที่ไม่ได้ผูกคอร์สโดยตรง) ตัวเลขจึงตรงกับ Dashboard
+    if user.has_role("admin") or user.has_role("super_admin"):
+        return False
+    course = quiz.course or (quiz.lesson.classroom if quiz.lesson else None)
+    if course and ClassroomService.can_manage_classroom(course, user):
         return False
     if quiz.lesson and quiz.lesson.status == "draft":
         return True
@@ -233,7 +237,11 @@ def list_quizzes_service(
             continue
         d = q.to_dict(include_condition=True)
         d["questions_count"] = questions_count
-        d["course_title"] = q.course.title if q.course else "คอร์สเรียนทั่วไป"
+        # แบบทดสอบท้ายบทที่ไม่ได้ระบุคอร์สโดยตรง ใช้คอร์สของบทเรียนแทน
+        course = q.course or (q.lesson.classroom if q.lesson else None)
+        if not d.get("course_id") and course is not None:
+            d["course_id"] = str(course.classroom_id)
+        d["course_title"] = course.title if course else "คอร์สเรียนทั่วไป"
         d["lesson_title"] = q.lesson.title if q.lesson else None
         if is_staff:
             # สรุปผู้ส่ง/ผ่าน/ไม่ผ่าน สำหรับหน้าจัดการ (นับจากครั้งที่ดีที่สุดของแต่ละคน)
@@ -256,6 +264,20 @@ def list_classroom_quizzes_service(
         return None, "ไม่พบคอร์สเรียน", 404
 
     quizzes = Quiz.query.filter_by(course_id=classroom_id).order_by(Quiz.created_at.desc()).all()
+    # จำนวนครั้งที่ผู้ใช้คนนี้ทำไปแล้ว (นับแบบเดียวกับ start_quiz_attempt) ให้หน้าบทเรียนบอก "ใช้สิทธิ์ครบแล้ว" ได้
+    used_by_quiz = {}
+    if quizzes:
+        rows = (
+            db.session.query(QuizAttempt.quiz_id, db.func.count(QuizAttempt.attempt_id))
+            .filter(
+                QuizAttempt.user_id == user.user_id,
+                QuizAttempt.quiz_id.in_([q.quiz_id for q in quizzes]),
+                QuizAttempt.status.in_(["completed", "submitted", "expired", "time_expired"]),
+            )
+            .group_by(QuizAttempt.quiz_id)
+            .all()
+        )
+        used_by_quiz = {str(qid): int(n) for qid, n in rows}
     results = []
     for q in quizzes:
         questions_count = q.quiz_questions.count()
@@ -267,6 +289,11 @@ def list_classroom_quizzes_service(
         d["lesson_title"] = q.lesson.title if q.lesson else None
         d["lesson_sequence_no"] = q.lesson.sequence_no if q.lesson else None
         d["is_locked"] = _lesson_lock_state(q, user)
+        used = used_by_quiz.get(str(q.quiz_id), 0)
+        max_att = q.condition.max_attempts if q.condition else None
+        d["my_attempts_used"] = used
+        d["my_remaining_attempts"] = max(0, max_att - used) if max_att else None
+        d["my_can_attempt"] = (not max_att) or used < max_att
         results.append(d)
 
     return {

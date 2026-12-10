@@ -82,6 +82,7 @@ class TestQuizReport(unittest.TestCase):
         take(cls.h_ann, wrong, "3")   # ann ครั้งที่ 1: 0%
         take(cls.h_ann, right, "2")   # ann ครั้งที่ 2: 100%
         take(cls.h_ben, wrong, "2")   # ben: 50% (ผ่านพอดี)
+        take(cls.h_owner, right, "2")  # ผู้สอนเจ้าของคอร์สลองทำ: ต้องไม่ถูกนับในสถิติ/รายงาน
 
     @classmethod
     def tearDownClass(cls):
@@ -131,9 +132,12 @@ class TestQuizReport(unittest.TestCase):
     def test_03_list_stats(self):
         quizzes = self.c.get(f"{API}/quizzes", headers=self.h_owner).get_json()["quizzes"]
         st = [q for q in quizzes if q["quiz_id"] == self.qid][0]["stats"]
-        self.assertEqual(st, {"submissions": 3, "learners": 2, "passed": 2, "failed": 0})
+        self.assertEqual({k: st[k] for k in ("submissions", "learners", "passed", "failed")}, {"submissions": 3, "learners": 2, "passed": 2, "failed": 0})
         mine = self.c.get(f"{API}/quizzes", headers=self.h_ann).get_json()["quizzes"]
         self.assertNotIn("stats", mine[0])
+        # รอบที่ผู้สอนลองทำไม่นับ: รายชื่อผู้เรียนมีแค่ ann กับ ben
+        self.assertEqual(set(st["learner_ids"]), {str(self.ann.user_id), str(self.ben.user_id)})
+        self.assertEqual(set(st["passed_user_ids"]), {str(self.ann.user_id), str(self.ben.user_id)})
 
     # ---------- รายงาน ----------
     def test_04_report_permissions(self):

@@ -21,10 +21,12 @@ function QuizzesMetricsSection({
   activeCoursesCount = 0,
   totalSubmissions = 0,
   totalPassed = 0,
+  totalLearners = 0,
   unavailable = false,
 }) {
   const dash = "—";
-  const passRate = totalSubmissions > 0 ? Math.round((totalPassed * 100) / totalSubmissions) : null;
+  // ผ่าน = จำนวนผู้เรียน (ไม่ซ้ำคน) ที่ผ่านอย่างน้อย 1 ชุด หารด้วยจำนวนผู้เรียนไม่ซ้ำคน
+  const passRate = totalLearners > 0 ? Math.round((totalPassed * 100) / totalLearners) : null;
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <Card
@@ -50,7 +52,7 @@ function QuizzesMetricsSection({
       <Card
         title="ส่งแบบทดสอบแล้ว"
         value={unavailable ? dash : `${totalSubmissions} ครั้ง`}
-        note={passRate == null ? "ยังไม่มีผู้ส่ง" : `ผ่าน ${totalPassed} ครั้ง (${passRate}%)`}
+        note={passRate == null ? "ยังไม่มีผู้ส่ง" : `ผู้เรียน ${totalLearners} คน · ผ่านอย่างน้อย 1 ชุด ${totalPassed} คน (${passRate}%)`}
         noteTone={passRate == null ? "text-[#6B7773]" : "text-emerald-800"}
       />
     </div>

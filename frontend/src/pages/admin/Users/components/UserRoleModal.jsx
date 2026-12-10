@@ -1,3 +1,6 @@
+// ชื่อบทบาทภาษาไทย (ไม่แสดงรหัสบทบาทดิบ)
+const ROLE_LABELS = { super_admin: "Super Admin", admin: "Admin", instructor: "ผู้สอน", student: "ผู้เรียน" };
+
 function UserRoleModal({
   isOpen,
   onClose,
@@ -63,8 +66,8 @@ function UserRoleModal({
                     onChange={() => onRoleToggle(rName)}
                     className="h-4 w-4 rounded text-[#26332F] accent-[#26332F] focus:ring-[#ABD1C6]"
                   />
-                  <span className="text-xs sm:text-sm font-bold uppercase text-[#26332F]">
-                    {rName}
+                  <span className="text-xs sm:text-sm font-bold text-[#26332F]">
+                    {ROLE_LABELS[rName] || rName}
                   </span>
                 </label>
               );

@@ -197,7 +197,7 @@ class TestQuizResultsApi(unittest.TestCase):
     def test_list_stats_match_report(self):
         quizzes = self.c.get(f"{API}/quizzes", headers=self.h["owner"]).get_json()["quizzes"]
         st = [q for q in quizzes if q["quiz_id"] == self.qid][0]["stats"]
-        self.assertEqual(st, {"submissions": 3, "learners": 3, "passed": 1, "failed": 2})
+        self.assertEqual({k: st[k] for k in ("submissions", "learners", "passed", "failed")}, {"submissions": 3, "learners": 3, "passed": 1, "failed": 2})
 
     # ---------- รายบุคคล ----------
     def test_learner_best_attempt(self):

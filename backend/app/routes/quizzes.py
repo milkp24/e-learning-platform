@@ -34,7 +34,12 @@ def parse_uuid(id_str: str, entity_name: str = "ID") -> tuple[uuid.UUID | None, 
     try:
         return uuid.UUID(str(id_str)), None
     except (ValueError, TypeError):
-        return None, (jsonify({"error": "Bad Request", "message": f"Invalid {entity_name} format."}), 400)
+        # ข้อความภาษาไทยบอกสาเหตุตรงๆ (เดิมเป็นภาษาอังกฤษ หน้าเว็บจึงแสดง "ข้อมูลที่กรอกไม่ถูกต้อง" ซึ่งชวนสับสน)
+        return None, (jsonify({
+            "error": "Bad Request",
+            "message": "ลิงก์ไม่ถูกต้อง ไม่พบข้อมูลที่ต้องการ กรุณากลับไปเปิดจากหน้าคอร์สอีกครั้ง",
+            "detail": f"Invalid {entity_name} format.",
+        }), 400)
 
 
 # =====================================================================

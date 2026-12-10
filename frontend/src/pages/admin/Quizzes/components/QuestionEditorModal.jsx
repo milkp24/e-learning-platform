@@ -280,6 +280,11 @@ function QuestionEditorModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // กันบันทึกทับด้วยประเภทที่ไม่ตรงกับคำถามเดิม (ข้อมูลคู่จับคู่/ลำดับ/คำตอบของประเภทเดิมจะหาย)
+    if (initialQuestion?.question_type && questionType !== initialQuestion.question_type) {
+      notify.error("ประเภทคำถามในฟอร์มไม่ตรงกับคำถามเดิม จึงยังไม่บันทึก กรุณากดยกเลิกแล้วเปิดแก้ไขใหม่");
+      return;
+    }
     if (!questionText.trim()) {
       notify.error("กรุณากรอกข้อความโจทย์คำถาม");
       return;
@@ -401,10 +406,14 @@ function QuestionEditorModal({
               <label className="block text-xs font-bold text-[#26332F] mb-1">
                 ประเภทข้อสอบ *
               </label>
+              {/* แก้ไขคำถามเดิม: ล็อกประเภท กันเผลอเปลี่ยน (เช่น เลื่อนเมาส์บนช่อง) แล้วบันทึกทับจนคู่จับคู่/ลำดับ/คำตอบหาย
+                  ต้องการประเภทอื่นให้สร้างคำถามใหม่ */}
               <select
                 value={questionType}
                 onChange={(e) => setQuestionType(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E9E7] px-3.5 py-2.5 text-sm outline-none focus:border-[#ABD1C6] cursor-pointer bg-white"
+                disabled={Boolean(initialQuestion)}
+                aria-describedby={initialQuestion ? "question-type-locked-help" : undefined}
+                className="w-full rounded-xl border border-[#E5E9E7] px-3.5 py-2.5 text-sm outline-none focus:border-[#ABD1C6] cursor-pointer bg-white disabled:cursor-not-allowed disabled:bg-[#FAFAFA] disabled:text-[#26332F]"
               >
                 <option value="multiple_choice">ปรนัย (Multiple Choice)</option>
                 <option value="true_false">ถูก / ผิด (True / False)</option>
@@ -413,6 +422,11 @@ function QuestionEditorModal({
                 <option value="ordering">เรียงลำดับ (Ordering)</option>
                 <option value="short_answer">ตอบแบบข้อความ (Short Answer)</option>
               </select>
+              {initialQuestion && (
+                <p id="question-type-locked-help" className="mt-1 text-[11px] text-[#6B7773]">
+                  เปลี่ยนประเภทของคำถามที่สร้างแล้วไม่ได้ ถ้าต้องการประเภทอื่นให้เพิ่มคำถามใหม่
+                </p>
+              )}
             </div>
 
             <div>
@@ -916,7 +930,7 @@ function QuestionEditorModal({
             </button>
             <button
               type="submit"
-              disabled={loading || !questionText.trim()}
+              disabled={loading}
               className="rounded-xl bg-[#ABD1C6] px-5 py-2.5 text-sm font-bold text-[#26332F] hover:bg-[#9bc3b7] disabled:opacity-50 transition cursor-pointer shadow-2xs"
             >
               {loading ? "กำลังบันทึก..." : initialQuestion ? "บันทึกการแก้ไข" : "เพิ่มข้อสอบ"}

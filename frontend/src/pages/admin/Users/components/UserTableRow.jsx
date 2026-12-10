@@ -2,6 +2,9 @@ import { LuCalendarClock, LuEye, LuKeyRound, LuPencil, LuShield, LuTrash2 } from
 import { daysLeft, formatExpiryDate } from "../../../../utils/accessExpiry";
 import { RowActionGroup, RowTextButton, RowIconButton } from "../../../../components/common/RowActions";
 
+// ชื่อบทบาทภาษาไทย (ไม่แสดงรหัสบทบาทดิบ)
+const ROLE_LABELS = { super_admin: "Super Admin", admin: "Admin", instructor: "ผู้สอน", student: "ผู้เรียน" };
+
 function UserTableRow({
   user,
   onStatusChange,
@@ -69,7 +72,7 @@ function UserTableRow({
           {user.roles?.map((r) => (
             <span
               key={r}
-              className={`rounded-lg px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+              className={`rounded-lg px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
                 r === "super_admin"
                   ? "bg-[#004643] text-[#ABD1C6]"
                   : r === "admin"
@@ -79,7 +82,7 @@ function UserTableRow({
                   : "bg-gray-100 text-gray-700 border border-gray-200"
               }`}
             >
-              {r}
+              {ROLE_LABELS[r] || r}
             </span>
           ))}
         </div>

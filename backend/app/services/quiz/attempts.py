@@ -45,6 +45,42 @@ def _ordering_answer_display(user_answer, options):
     return [text_by_id.get(str(x), str(x)) for x in items]
 
 
+def _matching_answer_display(user_answer, options):
+    """คำตอบข้อจับคู่เก็บเป็นตัวพิมพ์เล็ก (ใช้เทียบเฉลย) แปลงกลับเป็นข้อความตามตัวเลือกจริงก่อนแสดง
+    เช่น {"sensor": "วัดค่า"} -> {"Sensor": "วัดค่า"} ให้ตรงกับเฉลยที่แสดงคู่กัน"""
+    if user_answer in (None, "", "{}"):
+        return user_answer
+    data = user_answer
+    as_text = isinstance(user_answer, str)
+    if as_text:
+        try:
+            data = json.loads(user_answer)
+        except (ValueError, TypeError):
+            return user_answer
+    if not isinstance(data, dict):
+        return user_answer
+    left_map, right_map = {}, {}
+    for o in options:
+        pair = parse_matching_pair(o.option_text, o.image_url)
+        if pair:
+            left_map[pair[0].strip().lower()] = pair[0].strip()
+            right_map[pair[1].strip().lower()] = pair[1].strip()
+    shown = {
+        left_map.get(str(k).strip().lower(), k): right_map.get(str(v).strip().lower(), v)
+        for k, v in data.items()
+    }
+    return json.dumps(shown, ensure_ascii=False) if as_text else shown
+
+
+def _answer_text_display(q_type, user_answer, options):
+    """คำตอบที่เก็บไว้ -> รูปที่แสดงให้ผู้ใช้อ่าน (ข้อเรียงลำดับและจับคู่)"""
+    if q_type == "ordering":
+        return _ordering_answer_display(user_answer, options)
+    if q_type == "matching":
+        return _matching_answer_display(user_answer, options)
+    return user_answer
+
+
 def correct_answer_display_for(q_obj, q_type, options):
     """เฉลยในรูปที่แสดงให้ผู้ใช้อ่านได้ (ใช้ร่วมกันระหว่างหน้าเฉลยของผู้เรียนและหน้าผลการทดสอบของผู้สอน/ผู้ดูแล)"""
     correct_answer_display = None
@@ -134,6 +170,13 @@ def _can_manage_quiz(quiz, user) -> bool:
         return True
     course = quiz.course or (quiz.lesson.classroom if quiz.lesson else None)
     return bool(course and str(course.instructor_id) == str(user.user_id))
+
+
+def _answer_score(ans_obj, q_obj, is_correct: bool) -> float:
+    """คะแนนรายข้อสำหรับหน้าทบทวน/ประวัติ: ใช้ earned_score ที่บันทึกตอนส่งถ้ามี"""
+    if ans_obj is not None and getattr(ans_obj, "earned_score", None) is not None:
+        return float(ans_obj.earned_score)
+    return float(q_obj.points) if is_correct else 0.0
 
 
 def start_quiz_attempt(quiz_id: uuid.UUID, user_id: uuid.UUID) -> tuple[dict | None, str, int]:
@@ -436,6 +479,7 @@ def submit_quiz_attempt(
             option_id=saved_option_id,
             answer_text=saved_text,
             is_correct=is_correct,
+            earned_score=earned_score,
         )
         answers_to_save.append(quiz_answer_record)
 
@@ -713,10 +757,7 @@ def submit_quiz_attempt(
                 "video_url": getattr(q_obj, "video_url", None),
                 "code_snippet": getattr(q_obj, "code_snippet", None),
                 "code_language": getattr(q_obj, "code_language", None),
-                "user_answer": (
-                    _ordering_answer_display(q_eval["user_answer"], options)
-                    if q_type == "ordering" else q_eval["user_answer"]
-                ),
+                "user_answer": _answer_text_display(q_type, q_eval["user_answer"], options),
                 "correct_answer": correct_display,
                 "is_correct": q_eval["is_correct"],
                 "score": q_eval["score"],
@@ -982,13 +1023,11 @@ def get_quiz_answer_review(
             "video_url": getattr(q_obj, "video_url", None),
             "code_snippet": getattr(q_obj, "code_snippet", None),
             "code_language": getattr(q_obj, "code_language", None),
-            "user_answer": (
-                _ordering_answer_display(user_answer_text, options)
-                if q_type == "ordering" else user_answer_text
-            ),
+            "user_answer": _answer_text_display(q_type, user_answer_text, options),
             "correct_answer": correct_answer_display,
             "is_correct": is_correct,
-            "score": float(q_obj.points) if is_correct else 0.0,
+            # ใช้คะแนนที่บันทึกตอนส่ง (รองรับคะแนนบางส่วน) คำตอบเก่าที่ไม่มีค่านี้ใช้ถูก=เต็ม/ผิด=0 แบบเดิม
+            "score": _answer_score(ans_obj, q_obj, is_correct),
             "max_score": float(q_obj.points) if q_obj.points else 1.0,
             "explanation": q_obj.explanation,
         })

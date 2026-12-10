@@ -382,11 +382,25 @@ class ExerciseService:
         """{exercise_id: {submissions, learners, passed, failed}} ผ่าน = ครั้งที่ดีที่สุดได้ >= 50% (เกณฑ์เดียวกับตอนส่ง)"""
         if not exercise_ids:
             return {}
-        totals = {e.exercise_id: float(e.total_score or 0) for e in Exercise.query.filter(Exercise.exercise_id.in_(exercise_ids))}
+        exercises = Exercise.query.filter(Exercise.exercise_id.in_(exercise_ids)).all()
+        totals = {e.exercise_id: float(e.total_score or 0) for e in exercises}
+        # ผู้สอนเจ้าของคอร์สของแต่ละแบบฝึกหัด: รอบที่ผู้สอน/ผู้ดูแลลองทำไม่นับเป็นผลของผู้เรียน
+        owner_of = {}
+        for e in exercises:
+            course = e.lesson.classroom if e.lesson is not None else None
+            owner_of[e.exercise_id] = str(course.instructor_id) if course is not None else None
+        attempts = ExerciseAttempt.query.filter(ExerciseAttempt.exercise_id.in_(exercise_ids),
+                                                ExerciseAttempt.status.in_(["completed", "expired"])).all()
+        user_ids = {a.user_id for a in attempts}
+        admin_ids = {
+            str(u.user_id) for u in (User.query.filter(User.user_id.in_(user_ids)).all() if user_ids else [])
+            if u.has_role("admin") or u.has_role("super_admin")
+        }
         best = {}
         subs = {}
-        for a in ExerciseAttempt.query.filter(ExerciseAttempt.exercise_id.in_(exercise_ids),
-                                              ExerciseAttempt.status.in_(["completed", "expired"])):
+        for a in attempts:
+            if str(a.user_id) in admin_ids or str(a.user_id) == owner_of.get(a.exercise_id):
+                continue
             subs[a.exercise_id] = subs.get(a.exercise_id, 0) + 1
             total = totals.get(a.exercise_id) or 0
             pct = (float(a.score or 0) / total * 100) if total > 0 else 100.0
@@ -446,7 +460,38 @@ class ExerciseService:
             if classroom and not ClassroomService.can_view_classroom(classroom, user):
                 continue
             results.append(cls.strip_solutions(ex.to_dict()))
+        cls._attach_my_attempts(results, user)
         return results
+
+    @staticmethod
+    def _attach_my_attempts(results: list, user) -> None:
+        """ใส่จำนวนครั้งที่ผู้ใช้คนนี้ทำไปแล้ว/ที่เหลือ ให้หน้าบทเรียนบอก "ใช้สิทธิ์ครบแล้ว" ได้
+        นับแบบเดียวกับ start_attempt (submitted / completed / expired)"""
+        if not results or not user:
+            return
+        ids = []
+        for d in results:
+            try:
+                ids.append(uuid.UUID(str(d.get("exercise_id"))))
+            except (ValueError, TypeError):
+                continue
+        rows = (
+            db.session.query(ExerciseAttempt.exercise_id, db.func.count(ExerciseAttempt.attempt_id))
+            .filter(
+                ExerciseAttempt.user_id == user.user_id,
+                ExerciseAttempt.exercise_id.in_(ids),
+                ExerciseAttempt.status.in_(["submitted", "completed", "expired"]),
+            )
+            .group_by(ExerciseAttempt.exercise_id)
+            .all()
+        ) if ids else []
+        used = {str(eid): int(n) for eid, n in rows}
+        for d in results:
+            n = used.get(str(d.get("exercise_id")), 0)
+            max_att = d.get("max_attempts")
+            d["my_attempts_used"] = n
+            d["my_remaining_attempts"] = max(0, int(max_att) - n) if max_att else None
+            d["my_can_attempt"] = (not max_att) or n < int(max_att)
 
     @classmethod
     def get_exercise_by_id(cls, exercise_id: str, user: User | None = None, sanitize_for_student: bool = True) -> dict:

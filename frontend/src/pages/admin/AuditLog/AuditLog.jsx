@@ -87,6 +87,17 @@ function AuditLog() {
     setApplied(filters);
   };
 
+  // dropdown ประเภท/การกระทำ: กรองทันทีที่เลือก (ช่องค้นหาชื่อและวันที่ยังกด "ค้นหา" เหมือนเดิม)
+  const applySelect = (patch) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    if (next.date_from && next.date_to && next.date_from > next.date_to) return;
+    setExpanded(null);
+    setPage(1);
+    setApplied(next);
+  };
+  const hasPendingFilters = JSON.stringify(filters) !== JSON.stringify(applied);
+
   const handleReset = () => {
     setFilters(EMPTY);
     setApplied(EMPTY);
@@ -126,14 +137,14 @@ function AuditLog() {
         </label>
         <label className="space-y-1 text-xs font-bold text-[#26332F]">
           ประเภทกิจกรรม
-          <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value, action: "all" })} className={field}>
+          <select value={filters.category} onChange={(e) => applySelect({ category: e.target.value, action: "all" })} className={field}>
             <option value="all">ทั้งหมด</option>
             {options.categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-xs font-bold text-[#26332F]">
           การกระทำ
-          <select value={filters.action} onChange={(e) => setFilters({ ...filters, action: e.target.value })} className={field}>
+          <select value={filters.action} onChange={(e) => applySelect({ action: e.target.value })} className={field}>
             <option value="all">ทั้งหมด</option>
             {actionOptions.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
           </select>
@@ -146,7 +157,12 @@ function AuditLog() {
             <input type="date" aria-label="วันที่สิ้นสุด" value={filters.date_to} onChange={(e) => setFilters({ ...filters, date_to: e.target.value })} className={field} />
           </div>
         </div>
-        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 lg:col-span-4">
+          {hasPendingFilters && (
+            <span className="mr-auto text-xs font-semibold text-amber-700" role="status">
+              มีตัวกรองที่ยังไม่ได้ใช้ กด "ค้นหา" เพื่ออัปเดตรายการ
+            </span>
+          )}
           <button type="button" onClick={handleReset} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E9E7] bg-white px-4 py-2 text-xs font-bold text-[#26332F] hover:bg-[#FAFAFA] cursor-pointer">
             <LuRotateCcw className="h-4 w-4" aria-hidden="true" /> ล้างตัวกรอง
           </button>
@@ -219,7 +235,15 @@ function AuditLog() {
                         <td className="px-3 py-2 text-[#26332F]">{log.action_label}</td>
                         <td className="px-3 py-2 text-xs text-[#6B7773]">
                           {ENTITY_LABELS[log.entity_type] || log.entity_type || "-"}
-                          {details?.title ? `: ${details.title}` : ""}
+                          {(() => {
+                            // ชื่อรายการ (แบบทดสอบ/แบบฝึกหัด/คอร์ส) หรืออีเมลบัญชีเป้าหมาย (สร้าง/แก้ไขผู้ใช้)
+                            const questionSubject = details?.quiz_title
+                              ? `${details.quiz_title}${details?.question_text ? ` · "${details.question_text}"` : ""}`
+                              : details?.question_text;
+                            const subject =
+                              details?.title || questionSubject || details?.target_email || details?.created_email || details?.email;
+                            return subject ? `: ${subject}` : "";
+                          })()}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs text-[#6B7773]">{log.ip_address || "-"}</td>
                       </tr>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { LuCode, LuAward, LuClock, LuPlay, LuPlus } from "react-icons/lu";
+import { LuCode, LuAward, LuClock, LuPlay, LuPlus, LuEye } from "react-icons/lu";
+import { attemptsText, isAttemptsExhausted } from "./attemptsText";
 import exerciseService from "../../../../features/exercises/services/exerciseService";
 import useAuthStore from "../../../../store/useAuthStore";
 
@@ -54,7 +55,9 @@ function LessonExercisePanel({ classroomId, lessonId, isOwnerOrAdmin = false }) 
         <p className="text-xs text-[#6B7773]">ยังไม่มีแบบฝึกหัดสำหรับบทเรียนนี้</p>
       ) : (
         <div className="space-y-2">
-          {exercises.map((ex) => (
+          {exercises.map((ex) => {
+            const exhausted = !isOwnerOrAdmin && isAttemptsExhausted(ex.max_attempts, ex.my_attempts_used);
+            return (
             <div
               key={ex.exercise_id}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E5E9E7] p-3"
@@ -69,7 +72,13 @@ function LessonExercisePanel({ classroomId, lessonId, isOwnerOrAdmin = false }) 
                     {ex.time_limit > 0 ? `${ex.time_limit} นาที` : "ไม่จำกัดเวลา"}
                   </span>
                   <span>•</span>
-                  <span>{ex.max_attempts ? `ทำได้ ${ex.max_attempts} ครั้ง` : "ทำได้ไม่จำกัด"}</span>
+                  {exhausted ? (
+                    <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-bold text-gray-700">
+                      {attemptsText(ex.max_attempts, ex.my_attempts_used)}
+                    </span>
+                  ) : (
+                    <span>{attemptsText(ex.max_attempts, isOwnerOrAdmin ? 0 : ex.my_attempts_used)}</span>
+                  )}
                   {ex.xp_reward ? (
                     <>
                       <span>•</span>
@@ -83,15 +92,21 @@ function LessonExercisePanel({ classroomId, lessonId, isOwnerOrAdmin = false }) 
                   )}
                 </p>
               </div>
+              {/* ใช้สิทธิ์ครบ: ไปหน้าเดิมซึ่งจะแสดงผลครั้งล่าสุด (เริ่มใหม่ไม่ได้ ตรวจที่เซิร์ฟเวอร์) */}
               <Link
                 to={`/classrooms/${classroomId}/exercises/${ex.exercise_id}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#004643] px-4 py-2 text-xs font-bold text-white hover:bg-[#003835] transition shadow-2xs"
+                className={
+                  exhausted
+                    ? "inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E9E7] bg-white px-4 py-2 text-xs font-bold text-[#26332F] hover:bg-[#FAFAFA] transition"
+                    : "inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#004643] px-4 py-2 text-xs font-bold text-white hover:bg-[#003835] transition shadow-2xs"
+                }
               >
-                <LuPlay className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>ทำแบบฝึกหัด</span>
+                {exhausted ? <LuEye className="h-3.5 w-3.5" aria-hidden="true" /> : <LuPlay className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{exhausted ? "ดูผลล่าสุด" : "ทำแบบฝึกหัด"}</span>
               </Link>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

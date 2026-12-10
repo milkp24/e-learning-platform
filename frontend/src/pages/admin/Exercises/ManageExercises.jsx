@@ -326,10 +326,10 @@ function ManageExercises() {
                   </td>
 
                   <td className="px-4 py-4 text-[11px] whitespace-nowrap">
-                    <div className="text-[#26332F]">ส่งแล้ว {ex.stats?.submissions ?? 0} ครั้ง</div>
+                    <div className="text-[#26332F]">ส่ง {ex.stats?.submissions ?? 0} ครั้ง · ผู้เรียน {ex.stats?.learners ?? 0} คน</div>
                     <div className="mt-0.5 flex items-center gap-2">
-                      <span className="text-emerald-700">ผ่าน {ex.stats?.passed ?? 0}</span>
-                      <span className="text-rose-700">ไม่ผ่าน {ex.stats?.failed ?? 0}</span>
+                      <span className="text-emerald-700">ผ่าน {ex.stats?.passed ?? 0} คน</span>
+                      <span className="text-rose-700">ไม่ผ่าน {ex.stats?.failed ?? 0} คน</span>
                     </div>
                   </td>
 
@@ -398,6 +398,7 @@ function ManageExercises() {
         onConfirm={handleDeleteExercise}
         title="ยืนยันการลบแบบฝึกหัด"
         message={`คุณต้องการลบแบบฝึกหัด "${deletingExercise?.title}" ใช่หรือไม่? ข้อมูลการตั้งค่าและประวัติทั้งหมดจะถูกลบถาวร`}
+        requireText={deletingExercise?.title || ""}
         confirmText="ยืนยันการลบ"
         cancelText="ยกเลิก"
         confirmButtonClass="bg-rose-600 hover:bg-rose-700 text-white"

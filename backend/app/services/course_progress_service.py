@@ -37,6 +37,20 @@ def _pct(score, total):
         return None
 
 
+def _thai_time_text(iso_text):
+    """เวลาใน CSV เป็นเวลาไทย อ่านง่าย (เช่น 2026-12-08 21:04) แทนรูปแบบ ISO ที่เป็นเวลา UTC"""
+    if not iso_text:
+        return ""
+    from datetime import datetime, timedelta, timezone
+    try:
+        dt = datetime.fromisoformat(str(iso_text))
+    except ValueError:
+        return str(iso_text)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
+
+
 class CourseProgressService:
     @staticmethod
     def _lessons(course: Classroom) -> list:
@@ -140,6 +154,9 @@ class CourseProgressService:
                 "email": r["email"],
                 "schools": r.get("schools", []),
                 "grades": r.get("grades", []),
+                # ลงทะเบียนเข้าคอร์สแล้ว (นับเป็น "สมาชิก" ในหน้าคอร์ส) หรือมีสิทธิ์จากโรงเรียน/เพิ่มรายคนแต่ยังไม่ลงทะเบียน
+                "is_enrolled": bool(r.get("is_enrolled")),
+                "access_source": r.get("source"),
                 "lessons_completed": done,
                 "progress_percent": round(done / total_lessons * 100, 1) if total_lessons else 0.0,
                 "last_activity_at": _iso(last_activity.get(uid)),
@@ -324,13 +341,13 @@ class CourseProgressService:
         out = io.StringIO()
         out.write("﻿")
         w = csv.writer(out)
-        header = ["ชื่อ", "อีเมล", "โรงเรียน", f"บทที่เรียนจบ (จาก {data['lessons_total']})", "ความคืบหน้า (%)", "ทำกิจกรรมล่าสุด"]
+        header = ["ชื่อ", "อีเมล", "โรงเรียน", f"บทที่เรียนจบ (จาก {data['lessons_total']})", "ความคืบหน้า (%)", "ทำกิจกรรมล่าสุด (เวลาไทย)"]
         header += [f"แบบทดสอบ: {q['title']} (%)" for q in data["quizzes"]]
         header += [f"แบบฝึกหัด: {e['title']} (%)" for e in data["exercises"]]
         w.writerow(header)
         for r in data["learners"]:
             row = [r["name"], r["email"], ", ".join(s.get("name", "") if isinstance(s, dict) else str(s) for s in r["schools"]),
-                   r["lessons_completed"], r["progress_percent"], r["last_activity_at"] or ""]
+                   r["lessons_completed"], r["progress_percent"], _thai_time_text(r["last_activity_at"])]
             for q in data["quizzes"]:
                 c = r["quizzes"].get(q["quiz_id"])
                 row.append("" if not c or c["best_percentage"] is None else c["best_percentage"])

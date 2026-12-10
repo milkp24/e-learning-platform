@@ -2,6 +2,14 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { LuBan } from "react-icons/lu";
 import useAuthStore from "../../../../store/useAuthStore";
 
+// ชื่อบทบาทที่ผู้ใช้อ่านเข้าใจ (ไม่แสดงรหัสบทบาทดิบ เช่น super_admin)
+const ROLE_LABELS = {
+  super_admin: "ผู้ดูแลระบบสูงสุด (Super Admin)",
+  admin: "ผู้ดูแลระบบ (Admin)",
+  instructor: "ผู้สอน",
+  student: "ผู้เรียน",
+};
+
 /**
  * ProtectedRoute Component (ผู้พิทักษ์เส้นทาง)
  * Follows the Jade Design System (#ABD1C6, #26332F, #6B7773, #FAFAFA, #E5E9E7)
@@ -36,8 +44,8 @@ function ProtectedRoute({ allowedRoles = [], children }) {
             </h2>
             <p className="text-xs sm:text-sm text-[#6B7773] leading-relaxed">
               หน้านี้สงวนสิทธิ์เฉพาะผู้ใช้ที่มีบทบาท:{" "}
-              <span className="font-bold text-[#26332F] uppercase">
-                {allowedRoles.join(", ")}
+              <span className="font-bold text-[#26332F]">
+                {allowedRoles.map((r) => ROLE_LABELS[r] || r).join(", ")}
               </span>
             </p>
             <div className="pt-2">

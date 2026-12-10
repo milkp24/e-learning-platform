@@ -84,7 +84,16 @@ function Quizzes() {
       ? quizzes.reduce((acc, q) => acc + Number(q.condition?.passing_score ?? 70), 0) / quizzes.length
       : null;
   const totalSubmissions = quizzes.reduce((acc, q) => acc + (q.stats?.submissions || 0), 0);
-  const totalPassed = quizzes.reduce((acc, q) => acc + (q.stats?.passed || 0), 0);
+  // นับผู้เรียนแบบไม่ซ้ำคน: คนเดียวทำหลายชุดนับเป็น 1 คน
+  // ผ่าน = ผ่านอย่างน้อย 1 ชุด (ข้อมูลรุ่นเก่าที่ไม่มีรายชื่อ ใช้ผลรวมรายชุดแทน)
+  const uniqueCount = (key, fallbackKey) => {
+    if (quizzes.every((q) => !q.stats || Array.isArray(q.stats[key]))) {
+      return new Set(quizzes.flatMap((q) => q.stats?.[key] || [])).size;
+    }
+    return quizzes.reduce((acc, q) => acc + (q.stats?.[fallbackKey] || 0), 0);
+  };
+  const totalLearners = uniqueCount("learner_ids", "learners");
+  const totalPassed = uniqueCount("passed_user_ids", "passed");
   const activeCoursesCount = new Set(quizzes.map((q) => q.course_id).filter(Boolean)).size;
 
   // 1. สร้างแบบทดสอบ
@@ -150,6 +159,7 @@ function Quizzes() {
         activeCoursesCount={activeCoursesCount}
         totalSubmissions={totalSubmissions}
         totalPassed={totalPassed}
+        totalLearners={totalLearners}
         unavailable={!loading && Boolean(error)}
       />
 
@@ -228,7 +238,9 @@ function Quizzes() {
         onConfirm={handleDeleteQuiz}
         title="ยืนยันการลบแบบทดสอบ"
         message={`ต้องการลบแบบทดสอบ "${deletingQuiz?.title}" ใช่หรือไม่? ข้อสอบและประวัติการทำทั้งหมดของแบบทดสอบนี้จะถูกลบอย่างถาวร`}
-        confirmText={isDeleting ? "กำลังลบ..." : "ยืนยันการลบ"}
+        requireText={deletingQuiz?.title || ""}
+        loading={isDeleting}
+        confirmText="ยืนยันการลบ"
         cancelText="ยกเลิก"
         isDestructive={true}
       />

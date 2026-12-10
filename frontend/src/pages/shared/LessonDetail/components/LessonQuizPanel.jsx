@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { LuClipboardCheck, LuPlay, LuClock, LuPlus, LuListChecks } from "react-icons/lu";
+import { LuClipboardCheck, LuPlay, LuClock, LuPlus, LuListChecks, LuEye } from "react-icons/lu";
+import { attemptsText, isAttemptsExhausted } from "./attemptsText";
 import CreateQuizModal from "../../../admin/Quizzes/components/CreateQuizModal";
 import ManageQuestionsModal from "../../../admin/Quizzes/components/ManageQuestionsModal";
 import { notify } from "../../../../store/useToastStore";
@@ -80,6 +81,7 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false, canManage
           const cond = quiz.condition || {};
           const availability = cond.availability || "open";
           const period = availabilityText(cond);
+          const exhausted = !canManage && isAttemptsExhausted(cond.max_attempts, quiz.my_attempts_used);
           return (
             <div
               key={quiz.quiz_id}
@@ -91,6 +93,14 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false, canManage
                   <span>{quiz.questions_count ?? 0} ข้อ</span>
                   <span>•</span>
                   <span>เกณฑ์ผ่าน {cond.passing_score ?? 70}%</span>
+                  <span>•</span>
+                  {exhausted ? (
+                    <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-bold text-gray-700">
+                      {attemptsText(cond.max_attempts, quiz.my_attempts_used)}
+                    </span>
+                  ) : (
+                    <span>{attemptsText(cond.max_attempts, canManage ? 0 : quiz.my_attempts_used)}</span>
+                  )}
                   {cond.time_limit_minutes ? (
                     <>
                       <span>•</span>
@@ -121,10 +131,14 @@ function LessonQuizPanel({ classroomId, lessonId, isCompleted = false, canManage
               )}
               <Link
                 to={`/classrooms/${classroomId}/quizzes/${quiz.quiz_id}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#004643] px-4 py-2 text-xs font-bold text-white hover:bg-[#003835] transition shadow-2xs"
+                className={
+                  exhausted
+                    ? "inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E9E7] bg-white px-4 py-2 text-xs font-bold text-[#26332F] hover:bg-[#FAFAFA] transition"
+                    : "inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#004643] px-4 py-2 text-xs font-bold text-white hover:bg-[#003835] transition shadow-2xs"
+                }
               >
-                <LuPlay className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{canManage ? "ทดลองทำ" : "ทำแบบทดสอบ"}</span>
+                {exhausted ? <LuEye className="h-3.5 w-3.5" aria-hidden="true" /> : <LuPlay className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{canManage ? "ทดลองทำ" : exhausted ? "ดูผลล่าสุด" : "ทำแบบทดสอบ"}</span>
               </Link>
               </div>
               )}

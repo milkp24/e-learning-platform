@@ -21,6 +21,10 @@ import DebugCodeActivity from "../../../features/exercises/components/DebugCodeA
 import MissionActivity from "../../../features/exercises/components/MissionActivity";
 import MatchOrderActivity from "../../../features/exercises/components/MatchOrderActivity";
 import ChecklistSection from "../../../features/exercises/components/ChecklistSection";
+import ExerciseAttemptHistory, {
+  attemptToResult,
+  finishedAttempts,
+} from "../../../features/exercises/components/ExerciseAttemptHistory";
 import ExerciseTimer from "../../../features/exercises/components/ExerciseTimer";
 import ExerciseResultCard from "../../../features/exercises/components/ExerciseResultCard";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
@@ -54,6 +58,9 @@ function TakeExercise() {
   answersRef.current = answers;
   // กันส่งซ้ำ: state submitting อัปเดตไม่ทันเมื่อกดรัว ๆ หรือหมดเวลาส่งอัตโนมัติพร้อมกดเอง
   const submittingRef = useRef(false);
+  // ประวัติการทำของผู้เรียน (หน้าผล) และครั้งที่เลือกดูคำตอบ (null = ครั้งล่าสุด)
+  const [historyAttempts, setHistoryAttempts] = useState([]);
+  const [reviewAttempt, setReviewAttempt] = useState(null);
   // โหมดฝึกหัดเท่านั้นที่ตรวจคำตอบ/ดูคำใบ้ระหว่างทำได้ ไม่ระบุโหมด = ประเมินผล (Backend ใช้กติกาเดียวกัน)
   const isPractice = exercise?.mode === "practice";
 
@@ -133,6 +140,24 @@ function TakeExercise() {
   useEffect(() => {
     loadExerciseData();
   }, [loadExerciseData]);
+
+  // หน้าผล: โหลดประวัติทุกครั้งที่ส่ง (ของผู้ใช้คนนี้เท่านั้น)
+  useEffect(() => {
+    if (!isSubmitted || !result) return undefined;
+    let cancelled = false;
+    exerciseService
+      .getAttempts(exerciseId)
+      .then((data) => {
+        if (!cancelled) setHistoryAttempts(data.attempts || []);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryAttempts([]);
+      });
+    setReviewAttempt(null);
+    return () => {
+      cancelled = true;
+    };
+  }, [isSubmitted, result, exerciseId]);
 
   // เริ่มทำแบบฝึกหัด (กดปุ่มเริ่มทำ)
   const handleStartExercise = async () => {
@@ -321,12 +346,15 @@ function TakeExercise() {
 
   // 3. Submitted State (แสดงผลลัพธ์พร้อมรีวิว)
   if (isSubmitted && result) {
-    const feedbackMap = result.activity_feedback || result.feedback_data?.activity_feedback || {};
-    const checklistScoreMap = result.checklist_scores || result.feedback_data?.checklist_scores || {};
+    // ส่วนทบทวนแสดงครั้งที่เลือกจากประวัติ ถ้าไม่ได้เลือกใช้ครั้งล่าสุด
+    const shown = reviewAttempt?.result || result;
+    const reviewNo = reviewAttempt?.no || finishedAttempts(historyAttempts).length || null;
+    const feedbackMap = shown.activity_feedback || shown.feedback_data?.activity_feedback || {};
+    const checklistScoreMap = shown.checklist_scores || shown.feedback_data?.checklist_scores || {};
     // คำตอบที่แสดงในหน้าทบทวน: ใช้คำตอบที่ Backend บันทึกไว้ (answers_data) เป็นหลัก
     // เพราะกรณีทำครบจำนวนครั้ง/เปิดหน้าใหม่ ระบบโหลดผลจากเซิร์ฟเวอร์และ state คำตอบในหน้าว่าง
-    const reviewAnswers = result.answers_data?.activities || answers;
-    const reviewChecked = result.answers_data?.checklists || checkedChecklists;
+    const reviewAnswers = shown.answers_data?.activities || (reviewAttempt ? {} : answers);
+    const reviewChecked = shown.answers_data?.checklists || (reviewAttempt ? [] : checkedChecklists);
 
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
@@ -338,12 +366,36 @@ function TakeExercise() {
           onBack={handleBack}
         />
 
+        <ExerciseAttemptHistory
+          attempts={historyAttempts}
+          totalScore={exercise?.total_score || 100}
+          maxAttempts={exercise?.max_attempts}
+          selectedId={reviewAttempt?.attempt_id || result.attempt_id}
+          onSelect={(att) => {
+            const isLatest = String(att.attempt_id) === String(result.attempt_id);
+            setReviewAttempt(
+              isLatest
+                ? null
+                : { attempt_id: att.attempt_id, no: att.no, result: attemptToResult(att, exercise?.total_score || 100) }
+            );
+          }}
+        />
+
         {/* Reviewing Activities Section with Explanation */}
         <div className="rounded-3xl border border-[#E5E9E7] bg-white p-6 shadow-sm space-y-5">
           <div className="border-b border-[#E5E9E7] pb-3">
             <h3 className="text-base font-bold text-[#26332F]">
               ทบทวนผลการทำแบบฝึกหัดและคำอธิบายเฉลย
+              {reviewNo ? <span className="ml-1 text-[#004643]">(ครั้งที่ {reviewNo})</span> : null}
             </h3>
+            {reviewAttempt && (
+              <p className="text-xs font-semibold text-[#004643]">
+                คะแนนครั้งนี้ {Number(shown.score || 0)} / {shown.total_score} ·{" "}
+                <button type="button" onClick={() => setReviewAttempt(null)} className="underline cursor-pointer">
+                  กลับไปดูครั้งล่าสุด
+                </button>
+              </p>
+            )}
             <p className="text-xs text-[#6B7773]">
               ผลการประเมินจากระบบ พร้อมคำชี้แจงเพื่อเสริมความเข้าใจ
             </p>
@@ -352,10 +404,11 @@ function TakeExercise() {
           <div className="space-y-4">
             {(exercise?.activities_data || []).map((act) => {
               const actFeedback = feedbackMap[act.id] || null;
+              const reviewKey = `${reviewAttempt?.attempt_id || "latest"}-${act.id}`;
               if (act.type === "fill_code") {
                 return (
                   <FillCodeActivity
-                    key={act.id}
+                    key={reviewKey}
                     activity={act}
                     value={reviewAnswers[act.id]}
                     disabled={true}
@@ -366,7 +419,7 @@ function TakeExercise() {
               if (act.type === "debug_code") {
                 return (
                   <DebugCodeActivity
-                    key={act.id}
+                    key={reviewKey}
                     activity={act}
                     value={reviewAnswers[act.id]}
                     disabled={true}
@@ -377,7 +430,7 @@ function TakeExercise() {
               if (act.type === "mission") {
                 return (
                   <MissionActivity
-                    key={act.id}
+                    key={reviewKey}
                     activity={act}
                     value={reviewAnswers[act.id]}
                     disabled={true}
@@ -388,7 +441,7 @@ function TakeExercise() {
               if (act.type === "matching" || act.type === "ordering") {
                 return (
                   <MatchOrderActivity
-                    key={act.id}
+                    key={reviewKey}
                     activity={act}
                     value={reviewAnswers[act.id]}
                     disabled={true}

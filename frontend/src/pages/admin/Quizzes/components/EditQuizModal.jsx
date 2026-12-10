@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
+import { validateQuizForm, FormErrors } from "./quizFormValidation";
 import { LuX } from "react-icons/lu";
 import LessonSelect from "./LessonSelect";
 import QuizScheduleFields from "./QuizScheduleFields";
 import { fromLocalInput, toLocalInput } from "../../../../features/quizzes/utils/availability";
-import { notify } from "../../../../store/useToastStore";
 
 /**
  * EditQuizModal Component
@@ -24,6 +24,11 @@ function EditQuizModal({
   const [timeLimit, setTimeLimit] = useState("");
   const [openAt, setOpenAt] = useState("");
   const [closeAt, setCloseAt] = useState("");
+  const [formErrors, setFormErrors] = useState([]);
+  // เปิดฟอร์มใหม่ทุกครั้ง ล้างข้อความ error เดิม
+  useEffect(() => {
+    if (isOpen) setFormErrors([]);
+  }, [isOpen]);
   const [lessonId, setLessonId] = useState("");
 
   useEffect(() => {
@@ -43,18 +48,17 @@ function EditQuizModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
-
-    if (openAt && closeAt && openAt >= closeAt) {
-      notify.error("วันปิดแบบทดสอบต้องอยู่หลังวันเปิด");
-      return;
-    }
+    const errors = validateQuizForm({
+      title, requireCourse: false, passingScore, maxAttempts, timeLimit, openAt, closeAt,
+    });
+    setFormErrors(errors);
+    if (errors.length > 0) return;
 
     onSubmit({
       title: title.trim(),
       description: description.trim() || null,
       lesson_id: lessonId || null,
-      passing_score: Number(passingScore) || 70,
+      passing_score: Number(passingScore),
       max_attempts: maxAttempts ? Number(maxAttempts) : null,
       time_limit_minutes: timeLimit ? Number(timeLimit) : null,
       available_from: fromLocalInput(openAt),
@@ -78,7 +82,7 @@ function EditQuizModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* ชื่อแบบทดสอบ */}
           <div>
             <label className="block text-xs font-bold text-[#26332F] mb-1">
@@ -161,6 +165,8 @@ function EditQuizModal({
           {/* ช่วงเวลาเปิด/ปิดแบบทดสอบ */}
           <QuizScheduleFields from={openAt} until={closeAt} onFromChange={setOpenAt} onUntilChange={setCloseAt} />
 
+          <FormErrors errors={formErrors} />
+
           <div className="flex justify-end gap-3 pt-3 border-t border-[#E5E9E7]">
             <button
               type="button"
@@ -171,7 +177,7 @@ function EditQuizModal({
             </button>
             <button
               type="submit"
-              disabled={loading || !title.trim()}
+              disabled={loading}
               className="rounded-xl bg-[#26332F] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#26332F]/90 disabled:opacity-50 transition cursor-pointer shadow-2xs"
             >
               {loading ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}

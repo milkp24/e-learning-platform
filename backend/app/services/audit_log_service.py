@@ -248,6 +248,44 @@ class AuditLogService:
             "entity_types": sorted(entities),
         }
 
+    # ป้ายชื่อรายละเอียดใน CSV (ชุดเดียวกับหน้า Audit Log ฝั่งหน้าเว็บ)
+    CSV_DETAIL_LABELS = {
+        "title": "ชื่อ", "email": "อีเมล", "reason": "สาเหตุ", "fields": "ข้อมูลที่แก้", "changed_fields": "ข้อมูลที่แก้",
+        "note": "หมายเหตุ", "question_text": "คำถาม", "question_type": "ประเภทคำถาม", "quiz_title": "แบบทดสอบ",
+        "school_name": "โรงเรียน", "status": "สถานะ", "role_name": "บทบาท", "created_email": "บัญชีที่สร้าง",
+        "display_name": "ชื่อที่แสดง", "roles": "บทบาท", "target_email": "บัญชีเป้าหมาย", "result": "ผลลัพธ์",
+        "course_title": "คอร์ส", "lesson_title": "บทเรียน", "exercise_title": "แบบฝึกหัด", "name": "ชื่อ",
+    }
+    # รหัสภายในที่ไม่ต้องใส่ในคอลัมน์รายละเอียด (มีคอลัมน์รหัสข้อมูลแยกแล้ว)
+    CSV_HIDDEN_KEYS = {"actor_user_id", "target_user_id", "previous_overrides", "new_overrides", "permissions",
+                       "quiz_id", "course_id", "lesson_id"}
+
+    @classmethod
+    def _csv_details(cls, details) -> str:
+        """รายละเอียดแบบอ่านง่าย เช่น "ชื่อ: UAT-051-01" แทนรูปแบบ dict ของ Python"""
+        if not details:
+            return ""
+        if not isinstance(details, dict):
+            return str(details)
+        parts = []
+        for k, v in details.items():
+            if k in cls.CSV_HIDDEN_KEYS or v in (None, "", [], {}):
+                continue
+            if isinstance(v, (list, tuple)):
+                v = ", ".join(str(x) for x in v)
+            elif isinstance(v, dict):
+                v = ", ".join(f"{kk}={vv}" for kk, vv in v.items())
+            parts.append(f"{cls.CSV_DETAIL_LABELS.get(k, k)}: {v}")
+        return " | ".join(parts)
+
+    @staticmethod
+    def _csv_time(log) -> str:
+        """เวลาไทยแบบอ่านง่าย 2026-12-10 20:26:04"""
+        if not log.created_at:
+            return ""
+        dt = log.created_at if log.created_at.tzinfo else log.created_at.replace(tzinfo=timezone.utc)
+        return dt.astimezone(BANGKOK).strftime("%Y-%m-%d %H:%M:%S")
+
     @classmethod
     def export_csv(cls, **filters) -> str:
         query = cls._query(**filters)
@@ -255,11 +293,11 @@ class AuditLogService:
         out = io.StringIO()
         out.write("﻿")
         w = csv.writer(out)
-        w.writerow(["วันที่และเวลา", "ผู้ใช้งาน", "อีเมล", "บทบาท", "ประเภทกิจกรรม", "การกระทำ", "รหัส action",
+        w.writerow(["วันที่และเวลา (เวลาไทย)", "ผู้ใช้งาน", "อีเมล", "บทบาท", "ประเภทกิจกรรม", "การกระทำ", "รหัส action",
                     "ประเภทข้อมูล", "รหัสข้อมูล", "IP Address", "รายละเอียด"])
         for log in logs:
             r = cls._row(log)
-            w.writerow([r["created_at"] or "", r["user_name"], r["user_email"] or "", r["user_role_label"],
+            w.writerow([cls._csv_time(log), r["user_name"], r["user_email"] or "", r["user_role_label"],
                         r["category_label"], r["action_label"], r["action"], r["entity_type"] or "",
-                        r["entity_id"] or "", r["ip_address"], r["details"]])
+                        r["entity_id"] or "", r["ip_address"], cls._csv_details(parse_details(log.details))])
         return out.getvalue()

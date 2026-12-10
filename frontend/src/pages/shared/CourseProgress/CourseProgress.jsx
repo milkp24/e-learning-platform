@@ -62,9 +62,15 @@ function CourseProgress() {
 
   const summary = useMemo(() => {
     const rows = data?.learners || [];
-    if (!rows.length) return { count: 0, avg: 0, done: 0 };
+    if (!rows.length) return { count: 0, avg: 0, done: 0, enrolled: 0 };
     const avg = rows.reduce((s, r) => s + (r.progress_percent || 0), 0) / rows.length;
-    return { count: rows.length, avg: Math.round(avg * 10) / 10, done: rows.filter((r) => r.progress_percent >= 100).length };
+    return {
+      count: rows.length,
+      avg: Math.round(avg * 10) / 10,
+      done: rows.filter((r) => r.progress_percent >= 100).length,
+      // "สมาชิก" ในหน้าคอร์สนับเฉพาะคนที่ลงทะเบียนแล้ว ส่วนหน้านี้รวมผู้มีสิทธิ์จากโรงเรียน/เพิ่มรายคนด้วย
+      enrolled: rows.filter((r) => r.is_enrolled).length,
+    };
   }, [data]);
 
   const handleExport = async () => {
@@ -101,7 +107,12 @@ function CourseProgress() {
       {!error && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <SummaryCard Icon={LuUsers} label="ผู้เรียนในคอร์ส" value={`${summary.count} คน`} />
+            <SummaryCard
+              Icon={LuUsers}
+              label="ผู้เรียนที่มีสิทธิ์เรียน"
+              value={`${summary.count} คน`}
+              note={`ลงทะเบียนแล้ว ${summary.enrolled} คน · มีสิทธิ์จากโรงเรียน/เพิ่มรายคน ${summary.count - summary.enrolled} คน`}
+            />
             <SummaryCard Icon={LuTrendingUp} label="ความคืบหน้าเฉลี่ย" value={`${summary.avg}%`} />
             <SummaryCard Icon={LuClipboardCheck} label="เรียนจบทุกบท" value={`${summary.done} คน`} />
           </div>
@@ -209,7 +220,7 @@ function CourseProgress() {
   );
 }
 
-function SummaryCard({ Icon, label, value }) {
+function SummaryCard({ Icon, label, value, note }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-[#E5E9E7] bg-white p-4">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ABD1C6]/30 text-[#004643]">
@@ -218,6 +229,7 @@ function SummaryCard({ Icon, label, value }) {
       <div>
         <p className="text-xs text-[#6B7773]">{label}</p>
         <p className="text-lg font-black text-[#26332F]">{value}</p>
+        {note && <p className="text-[11px] text-[#6B7773]">{note}</p>}
       </div>
     </div>
   );

@@ -74,7 +74,7 @@ function LearningActivitySection({ stats }) {
         <StatCard
           title="การทำแบบทดสอบ"
           value={la ? fmt(la.quizAttemptsSubmitted) : null}
-          subtitle="จำนวนครั้งที่ส่งแบบทดสอบ (สะสม)"
+          subtitle="ครั้งที่ทำเสร็จ (สะสม) รวมครั้งที่หมดเวลาโดยไม่มีคะแนน"
           domain="darkJade"
           iconType="book"
         />
@@ -113,7 +113,7 @@ function LearningActivitySection({ stats }) {
               />
             </div>
             <p className="mt-1 text-[11px] text-[#6B7773]">
-              ผ่าน {fmt(la?.quizPassedCount ?? 0)} จาก {fmt(la?.quizResultsCount ?? 0)} ครั้ง
+              ผ่าน {fmt(la?.quizPassedCount ?? 0)} จาก {fmt(la?.quizResultsCount ?? 0)} ครั้งที่มีผลคะแนน
             </p>
           </div>
 

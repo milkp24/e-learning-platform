@@ -317,14 +317,29 @@ function EditUserModal({ isOpen, onClose, user, onUserUpdated, isSuperAdmin = fa
                     <LuImage className="h-3 w-3 text-[#6B7773]" />
                     <span>รูปภาพโปรไฟล์ (Image URL)</span>
                   </label>
-                  <input
-                    type="text"
-                    name="profile_image"
-                    value={formData.profile_image}
-                    onChange={handleChange}
-                    placeholder="https://... หรือ /images/avatar.png"
-                    className="w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none transition font-mono"
-                  />
+                  {String(formData.profile_image || "").startsWith("data:") ? (
+                    // รูปที่ผู้ใช้อัปโหลดจากเครื่อง (เก็บเป็นข้อมูลรูปในระบบ) แสดงตัวอย่างแทนข้อความยาวที่อ่านไม่ได้
+                    <div className="flex items-center gap-3 rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2">
+                      <img src={formData.profile_image} alt="รูปโปรไฟล์ปัจจุบัน" className="h-10 w-10 rounded-full object-cover border border-[#E5E9E7]" />
+                      <span className="flex-1 text-xs text-[#6B7773]">รูปที่ผู้ใช้อัปโหลดจากเครื่อง</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, profile_image: "" }))}
+                        className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                      >
+                        ลบรูป
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      name="profile_image"
+                      value={formData.profile_image}
+                      onChange={handleChange}
+                      placeholder="https://... หรือ /images/avatar.png"
+                      className="w-full rounded-xl border border-[#E5E9E7] bg-[#FAFAFA] px-3 py-2 text-xs text-[#26332F] focus:border-[#ABD1C6] focus:bg-white focus:outline-none transition font-mono"
+                    />
+                  )}
                 </div>
               </div>
 

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import useAuthStore from "../../../../store/useAuthStore";
 import { AVAILABILITY, availabilityText } from "../../../../features/quizzes/utils/availability";
+import { attemptsText, isAttemptsExhausted } from "../../LessonDetail/components/attemptsText";
 import {
   LuFileText,
   LuClock,
@@ -83,6 +84,9 @@ function QuizzesSection({
             const qCount = quiz.questions_count ?? 0;
             const availability = cond.availability || "open";
             const period = availabilityText(cond);
+            // ใช้สิทธิ์ของผู้เรียนคนนี้ (ให้ตรงกับหน้าบทเรียน: ครบแล้วไม่แสดงปุ่มเข้าทำ)
+            const usedAttempts = quiz.my_attempts_used;
+            const exhausted = !isOwnerOrAdmin && (quiz.my_can_attempt === false || isAttemptsExhausted(maxAttempts, usedAttempts));
 
             return (
               <div
@@ -126,7 +130,9 @@ function QuizzesSection({
                       </span>
                       <span>•</span>
                       <span>
-                        {maxAttempts ? `ทำได้ ${maxAttempts} ครั้ง` : "ทำได้ไม่จำกัด"}
+                        {usedAttempts != null && !isOwnerOrAdmin
+                          ? attemptsText(maxAttempts, usedAttempts)
+                          : maxAttempts ? `ทำได้ ${maxAttempts} ครั้ง` : "ทำได้ไม่จำกัด"}
                       </span>
                       {duration && (
                         <>
@@ -162,6 +168,14 @@ function QuizzesSection({
                       <LuLock className="h-4 w-4" aria-hidden="true" />
                       <span>เรียนบทก่อนหน้าให้จบก่อน</span>
                     </span>
+                  ) : isEnrolled && exhausted ? (
+                    <Link
+                      to={`/classrooms/${classroomId}/quizzes/${qId}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#ABD1C6] bg-white px-4 py-2 text-xs font-semibold text-[#004643] hover:bg-[#ABD1C6]/20 transition shadow-2xs"
+                    >
+                      <LuFileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>ดูผลล่าสุด</span>
+                    </Link>
                   ) : isEnrolled || isOwnerOrAdmin ? (
                     <Link
                       to={`/classrooms/${classroomId}/quizzes/${qId}`}

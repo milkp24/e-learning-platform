@@ -67,6 +67,8 @@ function TakeExam() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [attemptBlocked, setAttemptBlocked] = useState(false);
+  // เริ่มรอบการทำไม่สำเร็จ: แสดงหน้าข้อผิดพลาดแทนข้อสอบ (ไม่มีรอบการทำจริง จึงห้ามให้ทำต่อ)
+  const [startError, setStartError] = useState(null);
 
   // Ref ป้องกัน Double Submit
   const isSubmittingRef = useRef(false);
@@ -89,6 +91,7 @@ function TakeExam() {
   const loadQuiz = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setStartError(null);
     try {
       // 1. ดึงข้อมูลข้อสอบแบบ Sanitized สำหรับผู้เรียน
       const data = await quizService.getQuiz(quizId);
@@ -141,7 +144,7 @@ function TakeExam() {
             });
             setIsSubmitted(true);
           } catch {
-            setError(
+            setStartError(
               attErr.response?.data?.message ||
                 "คุณใช้สิทธิ์ทำแบบทดสอบครบตามจำนวนที่กำหนดแล้ว"
             );
@@ -149,6 +152,14 @@ function TakeExam() {
           setLoading(false);
           return;
         }
+        // เริ่มทำไม่สำเร็จด้วยเหตุอื่น (ล็อก / ยังไม่เปิด / ปิดแล้ว / ไม่ได้ลงทะเบียน / เซสชันหมดอายุ / ระบบขัดข้อง)
+        // ห้ามแสดงข้อสอบต่อ: เดิมเงียบไว้แล้วให้ทำข้อสอบได้ทั้งที่ไม่มีรอบการทำจริง (ส่งแล้วไม่บันทึก)
+        setStartError(
+          attErr.response?.data?.message ||
+            "ไม่สามารถเริ่มทำแบบทดสอบได้ กรุณาลองใหม่อีกครั้ง"
+        );
+        setLoading(false);
+        return;
       }
 
       // Initial answers state
@@ -398,8 +409,8 @@ function TakeExam() {
     );
   }
 
-  // 2. Error State
-  if (error && !quiz) {
+  // 2. Error State (โหลดแบบทดสอบไม่ได้ หรือเริ่มรอบการทำไม่สำเร็จ)
+  if ((error && !quiz) || (startError && !isSubmitted)) {
     return (
       <div className="max-w-2xl mx-auto py-12 px-4 text-center space-y-4">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-800 border border-rose-200">
@@ -408,7 +419,7 @@ function TakeExam() {
         <h2 className="text-xl font-bold text-[#26332F]">
           เกิดข้อผิดพลาดในการเข้าสู่แบบทดสอบ
         </h2>
-        <p className="text-sm text-[#6B7773]">{error}</p>
+        <p className="text-sm text-[#6B7773]">{startError || error}</p>
         <button
           type="button"
           onClick={handleBackToCourse}
